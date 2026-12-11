@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from collections.abc import Sequence
 from importlib import resources
 from pathlib import Path
 
 from ..adapters.mock_meta import MockMetaAdapter
-from ..guardrails import AuditLog, build_parser, config_from_args, format_human
+from ..guardrails import (
+    AuditLog,
+    build_parser,
+    clear_sources,
+    config_from_args,
+    format_human,
+    register_source,
+)
 from .config import load_optimizer_config
 from .engine import run_optimization
 
@@ -28,12 +36,23 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             )
         )
-    result = run_optimization(
-        MockMetaAdapter(),
-        load_optimizer_config(targets),
-        guardrails,
-        AuditLog(guardrails.audit_log_path),
-    )
+    adapter = MockMetaAdapter()
+    database_url = os.environ.get("DATABASE_URL")
+    try:
+        if database_url:
+            from ..store.neon import NeonKillSwitchSource
+
+            register_source(NeonKillSwitchSource(database_url))
+        result = run_optimization(
+            adapter,
+            load_optimizer_config(targets),
+            guardrails,
+            AuditLog(guardrails.audit_log_path),
+        )
+        if database_url:
+            _sync_to_neon(database_url, adapter, result.audit_entries)
+    finally:
+        clear_sources()
     for entry in result.audit_entries:
         print(format_human(entry))
     for cid, reason in result.skipped.items():
@@ -41,6 +60,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     for change_id, err in result.errors.items():
         print(f"error {change_id}: {err}")
     return 1 if result.halted or result.errors else 0
+
+
+def _sync_to_neon(
+    database_url: str, adapter: MockMetaAdapter, audit_entries: list[dict[str, str]]
+) -> None:
+    from ..store.neon import apply_schema, default_connect, sync_audit, sync_campaigns
+
+    conn = default_connect(database_url)
+    try:
+        apply_schema(conn)
+        sync_campaigns(conn, adapter.get_campaigns())
+        sync_audit(conn, audit_entries)
+    finally:
+        conn.close()
 
 
 def _strip_targets(argv: Sequence[str]) -> list[str]:

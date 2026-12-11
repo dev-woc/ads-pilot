@@ -15,10 +15,24 @@ ENV_VAR = "ADS_PILOT_KILL_SWITCH"
 F = TypeVar("F", bound=Callable[..., Any])
 
 
+_sources: list[Callable[[], bool]] = []
+
+
+def register_source(fn: Callable[[], bool]) -> None:
+    """Register an extra kill-switch source, evaluated on every ``is_active`` call."""
+    _sources.append(fn)
+
+
+def clear_sources() -> None:
+    _sources.clear()
+
+
 def is_active(config: GuardrailConfig) -> bool:
     if config.kill_switch:
         return True
-    return os.environ.get(ENV_VAR, "").strip().lower() in ("1", "true")
+    if os.environ.get(ENV_VAR, "").strip().lower() in ("1", "true"):
+        return True
+    return any(source() for source in list(_sources))
 
 
 def assert_not_killed(config: GuardrailConfig) -> None:

@@ -33,6 +33,29 @@ cd engine && pip install -e ".[dev]"
 ruff check . && ruff format --check . && pytest
 ```
 
+## Neon (optional): dashboard data + kill-switch
+
+The dashboard reads campaigns, the audit log and the kill-switch from a
+Neon Postgres database. The engine writes `campaigns` and `audit_log`
+(append-only, `ON CONFLICT DO NOTHING`); the dashboard writes only the
+`kill_switch` row.
+
+```bash
+pip install -e "./engine[neon]"
+export DATABASE_URL=postgres://user:pass@host/db   # Neon connection string
+
+# create the schema (idempotent), upsert mock campaigns, import audit.jsonl
+python -m ads_pilot_engine.store sync --audit-log audit.jsonl
+
+# run the optimizer; with DATABASE_URL set it checks the dashboard kill-switch
+# (fail closed on any DB error) and syncs campaigns + audit entries afterwards
+python -m ads_pilot_engine.optimizer
+```
+
+Without `DATABASE_URL` the optimizer behaves exactly as before and never
+imports `psycopg`. See [dashboard/README.md](dashboard/README.md) for the
+dashboard side.
+
 ## CI / merge requirements
 
 CI (`.github/workflows/ci.yml`) runs on every PR and on pushes to `main`

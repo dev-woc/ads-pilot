@@ -11,12 +11,13 @@ dependencies = ["pydantic>=2,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest>=9.2", "ruff>=0.17.7"]
+neon = ["psycopg[binary]>=3.3,<4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-ads_pilot_engine = ["adapters/fixtures/*.json", "optimizer/fixtures/*.json"]
+ads_pilot_engine = ["adapters/fixtures/*.json", "optimizer/fixtures/*.json", "store/*.sql"]
 
 [tool.ruff]
 line-length = 100
