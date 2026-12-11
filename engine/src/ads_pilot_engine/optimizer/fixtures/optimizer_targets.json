@@ -1,0 +1,16 @@
+{
+  "_comment": "MOCK sample targets for the 6 fixture campaigns in adapters/fixtures/meta_campaigns.json. Illustrative values, not benchmarks.",
+  "account_id": "act_1000000001",
+  "shift_fraction": "0.10",
+  "throttle_factor": "0.5",
+  "pause_cpa_multiple": "1.5",
+  "min_budget_cents": 100,
+  "targets": {
+    "120330000000001": {"roas_target": "3.0", "cpa_ceiling": "25.00"},
+    "120330000000002": {"roas_target": "4.0", "cpa_ceiling": "15.00"},
+    "120330000000003": {"roas_target": "2.0", "cpa_ceiling": "30.00"},
+    "120330000000004": {"roas_target": "2.0", "cpa_ceiling": "30.00"},
+    "120330000000005": {"roas_target": "2.0", "cpa_ceiling": "30.00"},
+    "120330000000006": {"roas_target": "2.0", "cpa_ceiling": "30.00"}
+  }
+}
