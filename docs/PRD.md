@@ -83,10 +83,10 @@ Out of scope for v2 (parked, not cancelled):
 
 v1 artifacts remaining in the repo, untouched unless Jordan revives
 that direction: `MockMetaAdapter`, the guardrails module (spend caps,
-kill-switch, audit log — PR #6 merged, but flagged **needs-jordan** for
-an unauthenticated kill-switch control, see §6), and the rule-based
-optimizer engine. These keep their tests green in CI; no new optimizer
-features ship until Jordan says go.
+kill-switch, audit log — PR #6 merged; the unauthenticated kill-switch
+control it shipped with was **resolved** in WAY-112 / PR #8, see §6),
+and the rule-based optimizer engine. These keep their tests green in
+CI; no new optimizer features ship until Jordan says go.
 
 ## 4. Open questions — now resolved
 
@@ -108,16 +108,20 @@ Because the v2 formulation feature never touches a live ads API or
 real spend, the v1 guardrails (spend caps, kill-switch, audit log) are
 **not required** for v2 to ship. They still apply in full, unchanged,
 the moment autonomous execution against daycare-hub (or any real
-account) is revived — including fixing the kill-switch auth gap noted
-in §6 before that control is trusted on a public dashboard.
+account) is revived. The kill-switch auth gap noted in §6 — the one
+prerequisite that was called out before that control is trusted on a
+public dashboard — has since been fixed in WAY-112 / PR #8.
 
 ## 6. Known issues / blockers tracked in Linear
 
-- **Security**: PR #6 (dashboard kill-switch) shipped with no
-  authentication on the kill-switch control — anyone who can reach the
-  deployed dashboard can flip it, including turning protection *off*.
-  Flagged `needs-jordan` by review; must be fixed before any real
-  account is connected, independent of the v1/v2 priority question.
+- **Security — resolved**: PR #6 (dashboard kill-switch) shipped with no
+  authentication on the kill-switch control, so anyone who could reach the
+  deployed dashboard could flip it, including turning protection *off*.
+  Fixed in WAY-112 / PR #8: the toggle now requires
+  `DASHBOARD_ADMIN_SECRET`, compared in constant time, failing closed when
+  unset; the check runs before any database write and unauthorized callers
+  surface an explicit error. Regression tests cover the guard and the
+  server action.
 - **Blocker**: confirm daycare-hub has (or needs) a lead-submission
   conversion event before CPA-based optimization/formulation tuning
   can use real performance data.
@@ -141,7 +145,7 @@ only. Built and merged: mock Meta adapter with fixture campaigns
 (WAY-89), guardrails module with spend caps/kill-switch/audit log
 (WAY-90), rule-based optimization engine v0 shifting budget by ROAS/CPA
 (WAY-91), dashboard — campaign list/audit log/kill-switch UI (WAY-92,
-PR #6, merged but flagged for the auth gap above). Real Meta adapter
+PR #6, merged; its auth gap fixed in WAY-112 / PR #8). Real Meta adapter
 behind a feature flag (WAY-93) was backlog when deprioritized — left
-as-is, not deleted, for a future revival once the kill-switch auth gap
-is fixed and Jordan gives the go-ahead to connect a real account.
+as-is, not deleted, for a future revival once Jordan gives the go-ahead
+to connect a real account.
