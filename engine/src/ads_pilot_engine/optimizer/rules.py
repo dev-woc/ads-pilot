@@ -99,11 +99,16 @@ def evaluate(
             if share > 0:
                 old = cents_to_dollars(c.daily_budget)
                 increases.append(make(c, RULE_SHIFT, old + share))
+            else:
+                skipped[c.id] = "ROAS shift share below $0.01; no change"
 
     key = lambda ch: ch.campaign_id  # noqa: E731
     return sorted(decreases, key=key) + sorted(increases, key=key), skipped
 
 
 def propose_changes(campaigns: Iterable[Campaign], config: OptimizerConfig) -> list[ProposedChange]:
-    """Decreases first, then increases, so total daily budget never rises."""
+    """Decreases first, then increases; proposed increases sum to at most the proposed decreases.
+
+    ``run_optimization`` only applies increases funded by decreases that passed guardrails.
+    """
     return evaluate(campaigns, config)[0]
