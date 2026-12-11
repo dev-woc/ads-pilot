@@ -16,7 +16,7 @@ dev = ["pytest>=9.2", "ruff>=0.17.7"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-ads_pilot_engine = ["adapters/fixtures/*.json"]
+ads_pilot_engine = ["adapters/fixtures/*.json", "optimizer/fixtures/*.json"]
 
 [tool.ruff]
 line-length = 100
