@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "./globals.css";
 
 export const metadata: Metadata = {
   title: "ads-pilot dashboard",
-  description: "ads-pilot dashboard (mock mode, scaffold only)",
+  description: "ads-pilot dashboard: campaigns, audit log and kill switch",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
