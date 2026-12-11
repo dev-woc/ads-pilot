@@ -9,6 +9,12 @@ ruff check . && ruff format --check .
 pytest
 ```
 
+## Mock Meta adapter
+
+`ads_pilot_engine.adapters.MockMetaAdapter` serves campaigns from a bundled JSON fixture
+(`adapters/fixtures/meta_campaigns.json`). MOCK — fixtures only, no network. Budgets are
+integers in currency minor units (cents); this is an assumption, since the Marketing API docs
+do not state the unit for `daily_budget`.
 ## Guardrails
 
 `ads_pilot_engine.guardrails` enforces spend caps, a kill-switch and an
