@@ -1,0 +1,18 @@
+# Sample config: guardrails + real Meta adapter. The live flag stays OFF.
+
+[guardrails]
+daily_cap = 50
+total_cap = 1000
+audit_log_path = "audit.jsonl"
+
+[meta]
+enabled = false
+# Set only after Jordan names the account and confirms caps.
+# ad_account_id = "act_<digits>"
+# confirmed_daily_cap = 50      # must equal [guardrails].daily_cap
+# confirmed_total_cap = 1000    # must equal [guardrails].total_cap
+# caps_confirmed_by = "<name>"
+# caps_confirmed_at = 2026-01-01
+# api_version = "v25.0"         # re-confirm the current version before enabling
+# cpa_action_type = "purchase"
+# request_timeout_s = 30

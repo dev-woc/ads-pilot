@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from importlib import resources
 from pathlib import Path
 
-from ..adapters.mock_meta import MockMetaAdapter
+from ..adapters import build_adapter, load_meta_config
 from ..guardrails import (
     AuditLog,
     build_parser,
@@ -18,7 +18,7 @@ from ..guardrails import (
     register_source,
 )
 from .config import load_optimizer_config
-from .engine import run_optimization
+from .engine import CampaignAdapter, run_optimization
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -36,7 +36,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
             )
         )
-    adapter = MockMetaAdapter()
+    adapter = build_adapter(load_meta_config(args.config), guardrails)
     database_url = os.environ.get("DATABASE_URL")
     try:
         if database_url:
@@ -63,7 +63,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _sync_to_neon(
-    database_url: str, adapter: MockMetaAdapter, audit_entries: list[dict[str, str]]
+    database_url: str, adapter: CampaignAdapter, audit_entries: list[dict[str, str]]
 ) -> None:
     from ..store.neon import apply_schema, default_connect, sync_audit, sync_campaigns
 
