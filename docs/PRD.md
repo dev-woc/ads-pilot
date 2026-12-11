@@ -1,133 +1,147 @@
-# ads-pilot — Product Requirements (v1)
+# ads-pilot — Product Requirements (v2)
 
-Status: DRAFT — 3 open questions below are TBD (Jordan); defaults are in
-place so the agent pool can start building against mock data today.
+Status: DRAFT v2 — pivoted 2026-12-10/11 per Jordan. Primary focus is
+now a **campaign formulation assistant** (brief + creative drafting).
+The v1 autonomous optimizer (mock adapter, guardrails, rule-based
+engine, dashboard) is **deprioritized, not deleted** — it stays in the
+repo with full test coverage, and the open questions below are now
+answered so it can resume later without re-litigating them.
 
-## 1. What this is
+## 1. What this is now
 
-An autonomous ad budget/bid optimization agent. v1 scope is **Meta
-(Facebook/Instagram) Marketing API only** — most API-friendly of the
-major platforms. Google Ads and TikTok Ads are explicitly out of scope
-for v1; the engine should be built so a second platform adapter can be
-dropped in later without a rewrite.
+A **campaign formulation assistant**: given a product/offer
+description, it produces (a) a full campaign brief — objective,
+audience targeting, budget split across ad sets, bidding strategy —
+and (b) ad creative/copy (headlines, descriptions, image/video concept
+ideas) for that campaign.
 
-No real ad spend moves until: (a) Jordan names a real business/ad
-account, (b) the guardrails below are live and tested, and (c) Jordan
-explicitly confirms the spend caps for that account. Until then,
-**everything runs in mock mode against fixture campaign data.**
+This is a human-in-the-loop drafting tool, not an autonomous-spend
+system. Output is a draft for Jordan to review and manually enter into
+Ads Manager — nothing in this feature calls a real ads API or moves
+budget.
 
-## 2. Open questions (TBD — Jordan)
+## 2. Target account (resolved — was TBD)
 
-These block only the "go live on a real account" step, not v1 build:
+- **Business**: the daycare (repo `dev-woc/daycare-hub`, Hermes profile
+  `daycare-hub`) — Jordan's first real target for ads-pilot.
+- **Budget**: **$250/week**, confirmed by Jordan, replacing the old
+  mock defaults. Derived caps for any config that wants
+  daily/monthly: `daily_cap ≈ $35.71` (250/7), `weekly_cap = $250`
+  (source of truth), `monthly_cap ≈ $1,083` (250 × 52/12). Weekly is
+  the real unit Jordan thinks in — don't silently re-derive a
+  different number from "monthly" and treat it as primary.
+- **Optimization/formulation goal**: **minimize CPA on qualified leads**
+  (cost per tour-request / enrollment-inquiry form submission), **not**
+  ROAS — a daycare has no per-click purchase revenue to optimize
+  against, only leads. Optionally paired with a minimum lead-volume
+  floor so budget isn't driven to near-zero just to chase a lower CPA.
+  This replaces the old "maximize ROAS subject to a CPA ceiling"
+  default everywhere it appears (optimizer rules, brief-generator
+  objective field, dashboard copy).
 
-1. TBD (Jordan): Which business or ad account do we target first?
-   Default until answered: none — stay in mock mode indefinitely.
-2. TBD (Jordan): Rough monthly spend range for that account?
-   Default until answered: mock account caps of $50/day, $1,000/month.
-3. TBD (Jordan): What should "optimize" mean — ROAS, CPA, reach, something
-   else? Default until answered: **maximize ROAS subject to a CPA
-   ceiling** (both configurable per campaign).
+### Blocker — confirm before anything optimizes against real leads
 
-Answer in #ads-pilot or as a comment on the relevant Linear issue; if
-unanswered, the system keeps running against the defaults above.
+daycare-hub needs a real "lead submitted" conversion signal (tour
+request / enrollment inquiry form -> pixel or server-side event) wired
+up before any CPA-based optimization or even brief budget-splitting can
+be meaningfully tuned against real performance. Until confirmed:
+- Campaign *formulation* (brief + creative drafting) can proceed —
+  it doesn't need live conversion data, just the $250/week constraint
+  and the CPA-on-leads framing.
+- Any future *optimization* against real spend stays blocked on this,
+  same as it's blocked on guardrails + Jordan's go-ahead.
 
-## 3. v1 scope
+Action: confirm with daycare-hub whether a lead-tracking
+pixel/conversion event already exists. Tracked as a Linear blocker
+issue (see §6).
+
+## 3. v2 scope
 
 In scope:
-- Mock Meta Marketing API adapter (fixture campaigns, deterministic
-  test data, no network calls to Meta).
-- Rule-based optimization engine v0: shift budget toward
-  higher-ROAS campaigns / pause or throttle campaigns breaching the
-  CPA ceiling, within the configured caps.
-- Guardrails module (see §4) — ships alongside the optimizer, not after.
-- Dashboard: read-only view of current mock campaigns, the audit log,
-  and the kill-switch state/control.
-- Real Meta adapter, built behind a feature flag, defaulting OFF.
-  Turning it on requires a named real account + confirmed caps.
+- **Campaign brief generator**: structured input (product/offer —
+  here, daycare enrollment; target customer; the confirmed $250/week
+  budget; goal = CPA-on-leads) -> structured output: objective,
+  audience targeting (demographics/interests/placements/geo —
+  presumably local radius around the daycare), budget split across
+  proposed ad sets within the $250/week cap, recommended bidding
+  strategy, and the reasoning behind each choice.
+- **Ad creative generator**: given the brief, generate multiple
+  headline/primary-text/description variants and image/video concept
+  briefs per ad set, sized to platform constraints, starting with Meta.
+- **Dashboard**: input form (product/offer + budget + goal, defaulting
+  to the daycare's confirmed values) -> review screen showing the
+  generated brief and creative variants, editable before export; no
+  auto-publish.
+- **Export**: copy-to-clipboard / downloadable brief (JSON or
+  Markdown) a human pastes into Ads Manager. No live API calls.
 
-Out of scope for v1:
+Out of scope for v2 (parked, not cancelled):
+- Autonomous budget/bid changes against daycare-hub's real account.
 - Google Ads / TikTok Ads adapters.
-- Any ML/bandit-based bidding — v0 is explicitly simple rule-based logic
-  so its behavior is auditable and easy to reason about before anything
-  fancier is trusted with real money.
+- Image/video asset generation (concepts only, not rendered creative).
 - Multi-account or multi-user support.
 
-## 4. Guardrails (non-negotiable, ship in v1)
+v1 artifacts remaining in the repo, untouched unless Jordan revives
+that direction: `MockMetaAdapter`, the guardrails module (spend caps,
+kill-switch, audit log — PR #6 merged, but flagged **needs-jordan** for
+an unauthenticated kill-switch control, see §6), and the rule-based
+optimizer engine. These keep their tests green in CI; no new optimizer
+features ship until Jordan says go.
 
-These are enforced **in code**, not just documented, and have real test
-coverage before any code path touches a live account:
+## 4. Open questions — now resolved
 
-- **Spend caps**: every account config carries a `daily_cap` and
-  `total_cap` (currency amount). The optimizer cannot schedule, and the
-  execution layer cannot apply, any budget change that would push a
-  campaign's spend over either cap. Caps are config, not constants —
-  but changing them for a live account requires Jordan's explicit
-  confirmation (recorded in the audit log).
-  - Mock account default: `daily_cap = $50`, `total_cap = $1,000`.
-- **Audit log**: every automated budget or bid change writes an
-  append-only record: timestamp, account/campaign id, field changed,
-  old value, new value, the rule/reason that triggered it, and
-  pass/fail against the guardrail checks. Human-readable in the
-  dashboard; never silently overwritten.
-- **Kill-switch**: a single control (CLI flag + dashboard button + one
-  config value) that immediately halts all automated changes — new
-  optimization runs refuse to execute while it's active. It must be
-  checked at the top of every execution path, not just the scheduler
-  loop, so a stuck job can't bypass it.
+1. ~~Which business/ad account?~~ → **daycare-hub**, $250/week.
+2. ~~Monthly spend range?~~ → **$250/week** is the real number; derived
+   daily/monthly figures above are for config fields that need them,
+   weekly stays primary.
+3. ~~What does "optimize" mean?~~ → **minimize CPA on qualified leads**,
+   with an optional lead-volume floor. Not ROAS.
 
-No automated code path that can move real budget/bid values ships
-without: (1) hitting all three guardrails above, and (2) unit + integration
-tests that specifically exercise cap breaches, kill-switch engagement,
-and audit log correctness — tested against mock mode first, every time.
+Remaining open question for v2 specifically:
+4. TBD (Jordan): LLM provider/model for brief + creative generation —
+   check this profile's env for an existing key before building; ask
+   if none is set.
 
-## 5. Stack
+## 5. Guardrails note
 
-- **Dashboard**: Next.js on Vercel, Neon (Postgres) for storage — house
-  convention, fast to stand up, free tier covers v1.
-- **Engine**: Python. Rationale: the guardrails/optimizer logic is
-  mostly data transforms and rule evaluation over campaign records —
-  Python's ecosystem (pydantic for config/validation, pytest for the
-  guardrail test suite) fits that better than hand-rolling the same in
-  TypeScript, and it keeps the "thing that can move real money" in one
-  language with one test runner. The Next.js dashboard talks to the
-  engine's output (Neon tables / a small internal API) rather than
-  reimplementing any optimization logic in JS.
-- **Data flow (mock mode)**: fixture campaigns (JSON) -> mock Meta
-  adapter -> optimization engine v0 -> guardrails check -> audit log
-  (Neon) -> dashboard reads Neon directly.
+Because the v2 formulation feature never touches a live ads API or
+real spend, the v1 guardrails (spend caps, kill-switch, audit log) are
+**not required** for v2 to ship. They still apply in full, unchanged,
+the moment autonomous execution against daycare-hub (or any real
+account) is revived — including fixing the kill-switch auth gap noted
+in §6 before that control is trusted on a public dashboard.
+
+## 6. Known issues / blockers tracked in Linear
+
+- **Security**: PR #6 (dashboard kill-switch) shipped with no
+  authentication on the kill-switch control — anyone who can reach the
+  deployed dashboard can flip it, including turning protection *off*.
+  Flagged `needs-jordan` by review; must be fixed before any real
+  account is connected, independent of the v1/v2 priority question.
+- **Blocker**: confirm daycare-hub has (or needs) a lead-submission
+  conversion event before CPA-based optimization/formulation tuning
+  can use real performance data.
+
+## 7. Stack
+
+Unchanged from v1 house convention:
+- **Dashboard**: Next.js on Vercel, Neon (Postgres) for storing drafts.
+- **Engine**: Python for the generation logic (prompt construction,
+  structured-output parsing/validation with pydantic, platform
+  constraint checks e.g. character limits).
 - **CI**: GitHub Actions — lint + pytest on every PR, required to pass
-  before merge (agent pool PRs included).
+  before merge.
 
-## 6. Milestones (mirrored as Linear issues, team WAY, project ads-pilot)
+---
 
-Priority order matters: guardrails land before the optimizer does,
-because the optimizer has nothing safe to plug into without them.
+## Appendix: v1 PRD (autonomous optimizer, deprioritized)
 
-1. Repo scaffold + CI (Next.js app, Python engine package, GitHub
-   Actions lint/test workflow).
-2. Mock Meta Marketing API adapter with fixture campaigns.
-3. Guardrails module (spend caps, kill-switch, audit log) with full
-   test coverage — **highest priority after scaffold.**
-4. Optimization engine v0 (rule-based budget shifting on ROAS/CPA)
-   running against mock data and gated by guardrails.
-5. Dashboard: campaign list, audit log view, kill-switch control.
-6. Real Meta adapter behind a feature flag (OFF by default) — needs
-   Jordan's real account + confirmed caps before flag flips on.
-
-Anything in that list needing a real account, real API credentials, or
-a spend decision carries the `needs-jordan` label and waits; everything
-else is mock-only and unlabeled, so the agent pool can pick it up and
-build in priority order without further sign-off.
-
-## 7. Definition of done for v1
-
-- Mock mode runs end-to-end: fixture campaigns -> optimizer proposes
-  changes -> guardrails approve/reject -> audit log records every
-  attempt -> dashboard shows campaigns + audit log + working
-  kill-switch.
-- Guardrail test suite proves: a cap-breaching change is rejected and
-  logged as rejected; engaging the kill-switch blocks every execution
-  path; every applied change has a corresponding audit log entry.
-- Real Meta adapter exists behind a flag but has never been flipped on
-  against a live account without Jordan naming the account and
-  confirming caps first.
+An autonomous ad budget/bid optimization agent, Meta Marketing API
+only. Built and merged: mock Meta adapter with fixture campaigns
+(WAY-89), guardrails module with spend caps/kill-switch/audit log
+(WAY-90), rule-based optimization engine v0 shifting budget by ROAS/CPA
+(WAY-91), dashboard — campaign list/audit log/kill-switch UI (WAY-92,
+PR #6, merged but flagged for the auth gap above). Real Meta adapter
+behind a feature flag (WAY-93) was backlog when deprioritized — left
+as-is, not deleted, for a future revival once the kill-switch auth gap
+is fixed and Jordan gives the go-ahead to connect a real account.
