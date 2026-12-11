@@ -1,0 +1,15 @@
+{
+  "product_offer": "Daycare enrollment for infants and preschoolers (ages 0-5)",
+  "target_customer": "Parents of children aged 0-5 living or working near the daycare",
+  "weekly_budget": "250",
+  "goal": "minimize_cpa_leads",
+  "min_weekly_leads": 5,
+  "geo": {
+    "center_label": "Daycare Hub, Springfield",
+    "lat": "39.7817",
+    "lon": "-89.6501",
+    "radius": "10",
+    "distance_unit": "mile"
+  },
+  "platform": "meta"
+}

@@ -9,6 +9,66 @@ ruff check . && ruff format --check .
 pytest
 ```
 
+## Campaign brief generator
+
+`ads_pilot_engine.brief` turns a structured input into a Meta campaign brief: objective,
+audience targeting, a budget split across proposed ad sets, a bidding strategy, and the
+reasoning behind each choice. It is a drafting tool — it never calls an ads API or moves
+budget. All money is `Decimal`, never float.
+
+```bash
+python -m ads_pilot_engine.brief --input brief.json [--format json|markdown] [--no-llm]
+```
+
+```python
+from ads_pilot_engine.brief import generate_brief
+
+brief = generate_brief({...})  # rule-based (no provider configured)
+brief = generate_brief({...}, llm=llm)  # LLM-refined audiences, budgets recomputed locally
+```
+
+**Input fields** (`CampaignBriefInput`, `extra="forbid"` — unknown keys are rejected):
+
+| field              | meaning                                                        |
+| ------------------ | -------------------------------------------------------------- |
+| `product_offer`    | what is being advertised (e.g. daycare enrollment)              |
+| `target_customer`  | who it is for                                                  |
+| `weekly_budget`    | the confirmed weekly cap, USD (source of truth, see PRD §2)     |
+| `goal`             | `minimize_cpa_leads` (the only goal implemented)                |
+| `min_weekly_leads` | optional lead-volume floor, `>= 1`                              |
+| `geo`              | `center_label`, optional `lat`/`lon`, `radius`, `distance_unit` |
+| `platform`         | `meta`                                                          |
+
+`geo.radius` must be 0.63–50 miles (default) or 1–80 km, per
+<https://developers.facebook.com/docs/marketing-api/audiences/reference/basic-targeting>.
+Objective values are the current `OUTCOME_*` set and bid strategies are the documented four;
+both come from
+<https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group/>.
+The legacy `CONVERSIONS` objective and the deprecated `TARGET_COST` strategy are rejected.
+Placements stay free-text strings: the targeting reference only confirms `facebook` and
+`audience_network`, so they are not validated as an enum.
+
+**Exit codes**: `0` success, `2` invalid input — a one-line `error: ...` on stderr and no
+traceback. A weekly budget too small to fund even one ad set raises `SplitError` (a
+`BriefError`), never a bare pydantic `ValidationError`; the CLI exits 2 for it. Sub-cent
+money (`"0.004"`, `0.004`, `Decimal("0.004")`) is rejected the same way for `weekly_budget`,
+`geo.radius` and `bidding.bid_amount`: one `mode="before"` money validator rejects booleans,
+non-finite values, non-positives and anything that quantizes to `0.00`.
+
+**Budget split**: shares are computed in integer cents by largest remainder, so the ad-set
+budgets sum to the cap *exactly* and nothing exceeds it. `MIN_AD_SET_WEEKLY = $7.00`
+($1.00/day) is an **assumption** — Meta's documented minimum daily budget per ad set for USD
+was not verified for this issue. Lower-weight ad sets are dropped until every remaining one
+meets it.
+
+**LLM provider** (optional). The `anthropic` SDK is an optional extra, not a core dependency:
+`pip install -e ".[llm]"`. `select_llm()` reads `ANTHROPIC_API_KEY` and returns `None` when it
+is unset; `ADS_PILOT_LLM_MODEL` overrides the model (default `claude-sonnet-5-5`). The key is
+never logged, printed or stored on the instance. The rule-based brief is always built first;
+if the LLM reply is malformed, fails validation, or proposes budgets over the cap, the
+generator falls back to it and appends a warning. Without a key the brief carries
+`needs-jordan: no LLM provider key set; rule-based brief`.
+
 ## Mock Meta adapter
 
 `ads_pilot_engine.adapters.MockMetaAdapter` serves campaigns from a bundled JSON fixture
