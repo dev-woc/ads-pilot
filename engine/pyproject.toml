@@ -12,6 +12,8 @@ dependencies = ["pydantic>=2,<3"]
 [project.optional-dependencies]
 dev = ["pytest>=9.2", "ruff>=0.17.7"]
 neon = ["psycopg[binary]>=3.3,<4"]
+# Optional. The brief generator falls back to a deterministic rule-based plan without it.
+llm = ["anthropic"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
