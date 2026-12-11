@@ -1,6 +1,6 @@
 # ads-pilot engine
 
-Python package (scaffold only; no Meta API calls).
+Python package. A live Meta adapter exists but is gated OFF (disabled by default).
 
 ```bash
 cd engine
@@ -47,6 +47,10 @@ It is re-read on every check; `apply`, `apply_batch` and `retry` all check it fi
 unless `[meta] enabled = true`. See `meta.example.toml`. The flag stays OFF and is **not flipped
 in this issue**.
 
+The default `api_version = "v25.0"` is still supported, but the current version is v27.0 (Nov 4, 2026), so it must be re-confirmed before enabling (https://developers.facebook.com/docs/graph-api/changelog).
+
+Per `docs/PRD.md` v2, this work is parked, and enabling it also waits on WAY-118 (kill-switch auth).
+
 **`[meta]` keys** (same `.json`/`.toml` file as `[guardrails]`): `enabled` (default `false`),
 `ad_account_id` (`act_<digits>`), `confirmed_daily_cap`, `confirmed_total_cap`,
 `caps_confirmed_by`, `caps_confirmed_at`, `api_version` (default `v25.0`; re-confirm before
@@ -56,7 +60,7 @@ enabling), `cpa_action_type` (default `purchase`), `request_timeout_s` (default 
 `caps_confirmed_by` and `caps_confirmed_at`. The factory additionally requires the confirmed caps
 to equal the `[guardrails]` `daily_cap`/`total_cap` and a non-empty `META_ACCESS_TOKEN`.
 
-**Token**: read from the `META_ACCESS_TOKEN` env var (see `env.example`; never commit `.env`;
+**Token**: read from the `META_ACCESS_TOKEN` env var (see `.env.example` at the repo root; never commit `.env`;
 load with `set -a; . ./.env; set +a`). It is held as a `SecretStr` and redacted (`***`) from the
 adapter `repr`, every exception message and every log line.
 

@@ -1,4 +1,7 @@
-"""``python -m ads_pilot_engine.optimizer`` — run against the bundled mock adapter."""
+"""``python -m ads_pilot_engine.optimizer``.
+
+Runs the mock adapter unless `[meta] enabled` is on and fully confirmed.
+"""
 
 from __future__ import annotations
 
