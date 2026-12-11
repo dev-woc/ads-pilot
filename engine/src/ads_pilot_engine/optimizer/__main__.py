@@ -38,7 +38,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(format_human(entry))
     for cid, reason in result.skipped.items():
         print(f"skipped {cid}: {reason}")
-    return 1 if result.halted else 0
+    for change_id, err in result.errors.items():
+        print(f"error {change_id}: {err}")
+    return 1 if result.halted or result.errors else 0
 
 
 def _strip_targets(argv: Sequence[str]) -> list[str]:
