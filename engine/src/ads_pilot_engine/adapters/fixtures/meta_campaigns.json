@@ -1,0 +1,12 @@
+{
+  "_comment": "MOCK data. daily_budget in minor units (cents, assumed). Fields modeled on https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group",
+  "account_id": "act_1000000001",
+  "campaigns": [
+    {"id": "120330000000001", "name": "Prospecting - Sales US", "status": "ACTIVE", "objective": "OUTCOME_SALES", "currency": "USD", "daily_budget": 5000, "spend": "1250.40", "roas": "4.2", "cpa": "18.50"},
+    {"id": "120330000000002", "name": "Retargeting - Sales", "status": "ACTIVE", "objective": "OUTCOME_SALES", "currency": "USD", "daily_budget": 3000, "spend": "640.00", "roas": "6.8", "cpa": "11.20"},
+    {"id": "120330000000003", "name": "Lead Gen - Webinar", "status": "ACTIVE", "objective": "OUTCOME_LEADS", "currency": "USD", "daily_budget": 4000, "spend": "980.25", "roas": "1.1", "cpa": "72.90"},
+    {"id": "120330000000004", "name": "Traffic - Blog", "status": "PAUSED", "objective": "OUTCOME_TRAFFIC", "currency": "USD", "daily_budget": 1500, "spend": "210.00", "roas": "0.6", "cpa": "41.00"},
+    {"id": "120330000000005", "name": "Awareness - Brand", "status": "PAUSED", "objective": "OUTCOME_AWARENESS", "currency": "USD", "daily_budget": 2500, "spend": "300.75", "roas": null, "cpa": null},
+    {"id": "120330000000006", "name": "Engagement - Video Test", "status": "ACTIVE", "objective": "OUTCOME_ENGAGEMENT", "currency": "USD", "daily_budget": 2000, "spend": "55.00", "roas": null, "cpa": null}
+  ]
+}
