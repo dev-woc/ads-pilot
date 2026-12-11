@@ -39,3 +39,27 @@ It is re-read on every check; `apply`, `apply_batch` and `retry` all check it fi
 `new_value`, `rule`, `result` (`PASS`, `FAIL`, `BLOCKED_KILL_SWITCH`), `reason`,
 `change_id`. `format_human(entry)` renders a one-line view, e.g.
 `2026-12-10T12:00:00Z acct/camp daily_budget 20 -> 80 rule=X FAIL (exceeds daily_cap 50)`.
+
+## Real Meta adapter (flag OFF)
+
+`MetaLiveAdapter` implements the same `CampaignAdapter` interface as the mock, using stdlib
+`urllib` only. It is **disabled by default**; `build_adapter(meta, guardrails)` returns the mock
+unless `[meta] enabled = true`. See `meta.example.toml`. The flag stays OFF and is **not flipped
+in this issue**.
+
+**`[meta]` keys** (same `.json`/`.toml` file as `[guardrails]`): `enabled` (default `false`),
+`ad_account_id` (`act_<digits>`), `confirmed_daily_cap`, `confirmed_total_cap`,
+`caps_confirmed_by`, `caps_confirmed_at`, `api_version` (default `v25.0`; re-confirm before
+enabling), `cpa_action_type` (default `purchase`), `request_timeout_s` (default 30).
+
+**Enable preconditions**: `enabled = true` requires `ad_account_id`, both confirmed caps (> 0),
+`caps_confirmed_by` and `caps_confirmed_at`. The factory additionally requires the confirmed caps
+to equal the `[guardrails]` `daily_cap`/`total_cap` and a non-empty `META_ACCESS_TOKEN`.
+
+**Token**: read from the `META_ACCESS_TOKEN` env var (see `env.example`; never commit `.env`;
+load with `set -a; . ./.env; set +a`). It is held as a `SecretStr` and redacted (`***`) from the
+adapter `repr`, every exception message and every log line.
+
+**Units**: budgets are minor units. Only currencies with offset 100 (USD) are allowed, so
+`daily_budget=1` means $0.01. Other currencies raise `UnsupportedCurrencyError`. The docs state
+the offset for bids; that it applies to `daily_budget` is unverified.
