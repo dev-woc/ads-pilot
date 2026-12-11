@@ -1,8 +1,8 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { type FormEvent, useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { setKillSwitch } from "./actions";
+import { type KillSwitchState, setKillSwitch } from "./actions";
 
 function SwitchButton({ engaged }: { engaged: boolean }) {
   const { pending } = useFormStatus();
@@ -21,6 +21,10 @@ function SwitchButton({ engaged }: { engaged: boolean }) {
 
 export function KillSwitchToggle({ engaged }: { engaged: boolean }) {
   const next = !engaged;
+  const [state, formAction] = useActionState(
+    setKillSwitch.bind(null, next),
+    {} as KillSwitchState,
+  );
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     if (next && !window.confirm("Engage the kill switch? All automated changes will be blocked.")) {
@@ -29,8 +33,23 @@ export function KillSwitchToggle({ engaged }: { engaged: boolean }) {
   }
 
   return (
-    <form action={setKillSwitch.bind(null, next)} onSubmit={onSubmit}>
+    <form action={formAction} onSubmit={onSubmit}>
+      <div>
+        <label htmlFor="kill-switch-admin-secret">Admin secret</label>{" "}
+        <input
+          id="kill-switch-admin-secret"
+          type="password"
+          name="adminSecret"
+          autoComplete="current-password"
+          required
+        />
+      </div>
       <SwitchButton engaged={engaged} />
+      {state.error ? (
+        <p role="alert" className="muted">
+          {state.error}
+        </p>
+      ) : null}
     </form>
   );
 }
