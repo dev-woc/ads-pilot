@@ -2,15 +2,26 @@
 
 import { revalidatePath } from "next/cache";
 import { getSql } from "@/lib/db";
+import { toggleKillSwitch } from "@/lib/kill-switch";
 
-export async function setKillSwitch(engaged: boolean): Promise<void> {
-  if (typeof engaged !== "boolean") {
-    throw new Error("setKillSwitch: engaged must be a boolean");
-  }
-  const sql = getSql();
-  if (!sql) {
-    throw new Error("DATABASE_URL is not set; cannot change the kill switch");
-  }
-  await sql`UPDATE kill_switch SET engaged = ${engaged}, updated_at = now(), updated_by = 'dashboard' WHERE id = 1`;
+export type KillSwitchState = { error?: string };
+
+const MESSAGES = {
+  unauthorized: "Not authorized",
+  invalid: "Invalid request",
+  not_configured: "Database not configured",
+} as const;
+
+export async function setKillSwitch(
+  engaged: boolean,
+  _prev: unknown,
+  formData: FormData,
+): Promise<KillSwitchState> {
+  const result = await toggleKillSwitch(
+    { engaged, secret: formData.get("adminSecret") },
+    { sql: getSql(), env: process.env },
+  );
+  if (!result.ok) return { error: MESSAGES[result.error] };
   revalidatePath("/");
+  return {};
 }
