@@ -30,7 +30,11 @@ A three-step drafting screen, from the PRD's campaign formulation scope. It is a
 
 The dashboard does not reimplement generation: the server action writes the validated input to a temporary file and runs the existing engine CLI as a child process (`execFile`, never a shell), with a minimal environment — only `PATH`, `HOME`, `LANG` and `PYTHONPATH`, plus `ANTHROPIC_API_KEY` when the LLM is requested. `DATABASE_URL` and `DASHBOARD_ADMIN_SECRET` are never passed to it.
 
-**The Python engine must be available to the Next.js server process.** It works where the dashboard runs alongside the engine — a local `npm run dev` from a repo checkout, where `ENGINE_SRC` defaults to `<repo>/engine/src`. On **Vercel's Node runtime there is no Python engine installed**, so generation reports `Engine not available: the Python engine must be installed on the server running the dashboard (set ENGINE_PYTHON / ENGINE_SRC)`. The rest of the dashboard is unaffected; the form simply cannot generate there.
+**The Python engine must be available to the Next.js server process.** It works where the dashboard runs alongside the engine — a local `npm run dev` from a repo checkout, where `ENGINE_SRC` defaults to `<repo>/engine/src`. On **Vercel's Node runtime there is no Python engine installed**, so drafting cannot work there.
+
+Since WAY-164 the page detects this **up front**, per request (`lib/formulation/engine-availability.ts`): when `VERCEL` is set and `ENGINE_PYTHON` is not, or when the engine source directory (`ENGINE_SRC`, default `<repo>/engine/src`) is missing, `/formulate` shows a notice and disables "Draft campaign". The form is still viewable. Setting `ENGINE_PYTHON` explicitly is trusted as "available". This is only a UI hint: if generation is attempted anyway, the action still reports `Engine not available: the Python engine must be installed on the server running the dashboard (set ENGINE_PYTHON / ENGINE_SRC)`. Drafting works wherever the Python engine is installed, e.g. a local checkout. The rest of the dashboard is unaffected.
+
+"Use LLM" is **off by default** (opt-in), because an LLM run can spend paid Anthropic credit.
 
 Requiring `DASHBOARD_ADMIN_SECRET` to generate is deliberate: the action spawns a process and, with "Use LLM" checked, can spend paid Anthropic credit, and the dashboard may be reachable publicly. The secret is checked before validation and before any process starts (the same precedent as the WAY-112 kill-switch fix).
 
@@ -61,6 +65,6 @@ npm run start      # serve the production build
 4. Add the `DATABASE_URL` (Neon connection string) and `DASHBOARD_ADMIN_SECRET` environment variables for the Production/Preview environments.
 5. Deploy.
 
-`/formulate` generation will report "Engine not available" on Vercel, because the Node runtime has no Python engine (see above). Everything else on the dashboard works normally.
+On Vercel (`VERCEL` set, `ENGINE_PYTHON` unset) `/formulate` shows an "engine not available" notice up front and disables "Draft campaign", because the Node runtime has no Python engine (see above). The form is still viewable; drafting works where the Python engine is installed, such as a local checkout. Everything else on the dashboard works normally.
 
 Engaging the kill-switch in the dashboard is picked up by the engine on its next kill-switch check (it re-reads the row on every call and fails closed if the database is unreachable).
