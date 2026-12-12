@@ -95,14 +95,16 @@ function weeklyToDaily(weeklyCents: number): string {
  * the engine derives from the weekly figures, and `creative.brief_objective` mirrors
  * `brief.objective.value`.
  *
- * Ad sets whose `weekly_budget` is not valid money are passed through untouched rather than
- * coerced to 0.00 - silently zeroing a typo would understate the campaign's spend. `reviewIssues`
- * reports them instead.
+ * Ad sets whose `weekly_budget` is not valid money (blank, non-numeric, more than 2 decimals, zero
+ * or negative) keep their `weekly_budget` exactly as typed rather than coerced to 0.00 - silently
+ * zeroing a typo would understate the campaign's spend - but their `daily_budget` is cleared to ""
+ * so a stale daily figure from an earlier valid weekly amount is never shown. They are excluded
+ * from `weekly_total` and `daily_total`; `reviewIssues` reports them instead.
  */
 export function recomputeDerived(f: CampaignFormulation): CampaignFormulation {
   const adSets = f.brief.budget_split.ad_sets.map((adSet) => {
     const cents = moneyToCents(adSet.weekly_budget);
-    if (cents === null) return { ...adSet, audience: { ...adSet.audience } };
+    if (cents === null) return { ...adSet, audience: { ...adSet.audience }, daily_budget: "" };
     return { ...adSet, daily_budget: weeklyToDaily(cents) };
   });
 
@@ -379,7 +381,10 @@ export function reviewIssues(f: CampaignFormulation): ReviewIssue[] {
       issues.push({
         severity: "error",
         path: `brief.budget_split.ad_sets[${i}].weekly_budget`,
-        message: `"${adSet.weekly_budget}" is not a valid amount (up to 2 decimals, more than 0).`,
+        message:
+          adSet.weekly_budget.trim() === ""
+            ? `Weekly budget for ${adSet.name} is required.`
+            : `Weekly budget for ${adSet.name} must be an amount like 87.50 (more than 0).`,
       });
     } else {
       allocatedCents += cents;
@@ -407,13 +412,32 @@ export function reviewIssues(f: CampaignFormulation): ReviewIssue[] {
     issues.push({
       severity: "error",
       path: "brief.bidding.bid_amount",
-      message: `"${bid}" is not a valid amount (up to 2 decimals, more than 0).`,
+      message: `Bid amount ${bid} must be an amount like 1.50 (more than 0).`,
     });
   }
 
   // Age range: Meta targets 13-65, and age_min must not exceed age_max.
   split.ad_sets.forEach((adSet, i) => {
     const { age_min: min, age_max: max } = adSet.audience;
+    // A blank or non-numeric input arrives as NaN, which every comparison below would silently
+    // pass; report it at the field itself and skip the range checks for this ad set.
+    const minIsInt = Number.isInteger(min);
+    const maxIsInt = Number.isInteger(max);
+    if (!minIsInt) {
+      issues.push({
+        severity: "error",
+        path: `brief.budget_split.ad_sets[${i}].audience.age_min`,
+        message: `Minimum age for ${adSet.name} must be a whole number.`,
+      });
+    }
+    if (!maxIsInt) {
+      issues.push({
+        severity: "error",
+        path: `brief.budget_split.ad_sets[${i}].audience.age_max`,
+        message: `Maximum age for ${adSet.name} must be a whole number.`,
+      });
+    }
+    if (!minIsInt || !maxIsInt) return;
     if (min > max) {
       issues.push({
         severity: "error",
