@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { getAuditLog, getCampaigns, getKillSwitch } from "@/lib/db";
 import type { AuditEntry, Campaign } from "@/lib/db";
 import { KillSwitchToggle } from "./kill-switch-toggle";
@@ -111,6 +113,9 @@ export default async function Home() {
   return (
     <main>
       <h1>ads-pilot dashboard</h1>
+      <p>
+        <Link href="/formulate">Campaign formulation</Link>
+      </p>
 
       {!configured ? (
         <div className="notice" role="alert">
