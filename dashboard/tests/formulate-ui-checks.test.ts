@@ -3,7 +3,16 @@ import { describe, expect, it } from "vitest";
 import { DAYCARE_HUB_DEFAULTS } from "@/lib/formulation/defaults";
 import type { FieldErrors, FormulationFormValues } from "@/lib/formulation/types";
 import { validateFormValues } from "@/lib/formulation/validate";
-import { VARIANTS_MAX, VARIANTS_MIN, clientFieldErrors } from "@/lib/formulate-ui/form-checks";
+import {
+  ADMIN_SECRET_REQUIRED,
+  ENGINE_UNAVAILABLE,
+  FIELDS_NEED_ATTENTION,
+  VARIANTS_MAX,
+  VARIANTS_MIN,
+  adminSecretClientError,
+  clientFieldErrors,
+  preSubmitCheck,
+} from "@/lib/formulate-ui/form-checks";
 
 /**
  * `clientFieldErrors` is the form's fast-feedback pass; `validateFormValues` is the server's
@@ -303,11 +312,80 @@ describe("clientFieldErrors agrees with the server on which fields are wrong", (
       values({ geoLat: "", geoLon: "" }),
       values({ variants: "1" }),
       values({ variants: "5" }),
-      values({ useLlm: false }),
+      values({ useLlm: true }),
     ];
     for (const v of accepted) {
       expect(clientFieldErrors(v)).toEqual({});
       expect(validateFormValues(v).ok).toBe(true);
     }
+  });
+});
+
+describe("adminSecretClientError", () => {
+  it("pins the exact message", () => {
+    expect(ADMIN_SECRET_REQUIRED).toBe("Enter the admin secret.");
+  });
+
+  it.each(["", "   ", "\t"])("rejects a blank secret (%j)", (secret) => {
+    expect(adminSecretClientError(secret)).toBe("Enter the admin secret.");
+  });
+
+  it("accepts any non-blank secret", () => {
+    expect(adminSecretClientError("x")).toBe("");
+  });
+});
+
+/**
+ * `preSubmitCheck` is the gate in front of `formulateCampaign`: the workspace only makes the
+ * network call when it returns `ok: true`.
+ */
+describe("preSubmitCheck", () => {
+  it("passes the defaults with a secret when the engine is available", () => {
+    expect(preSubmitCheck(values(), "s3cret", true)).toEqual({ ok: true });
+  });
+
+  it("blocks an empty secret, with the secret error and no field errors", () => {
+    expect(preSubmitCheck(values(), "", true)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      adminSecretError: ADMIN_SECRET_REQUIRED,
+      error: "",
+    });
+  });
+
+  it("blocks a whitespace-only secret", () => {
+    const result = preSubmitCheck(values(), "  \t ", true);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.adminSecretError).toBe(ADMIN_SECRET_REQUIRED);
+  });
+
+  it("reports field and secret errors together", () => {
+    const result = preSubmitCheck(values({ productOffer: "" }), "", true);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(keys(result.fieldErrors)).toEqual(["productOffer"]);
+    expect(result.adminSecretError).toBe(ADMIN_SECRET_REQUIRED);
+    expect(result.error).toBe(FIELDS_NEED_ATTENTION);
+  });
+
+  it("clears the secret error once the secret is filled, even if fields still fail", () => {
+    const result = preSubmitCheck(values({ productOffer: "" }), "x", true);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.adminSecretError).toBe("");
+  });
+
+  it("blocks everything when the engine is unavailable", () => {
+    const result = preSubmitCheck(values(), "s3cret", false);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBe(ENGINE_UNAVAILABLE);
+  });
+
+  it("pins the engine-unavailable copy", () => {
+    expect(ENGINE_UNAVAILABLE).toBe(
+      "Drafting runs only where the Python engine is installed, e.g. a local checkout. See the dashboard README.",
+    );
   });
 });

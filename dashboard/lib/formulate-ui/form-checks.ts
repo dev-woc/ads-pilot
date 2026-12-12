@@ -139,3 +139,54 @@ export function clientFieldErrors(v: FormulationFormValues): FieldErrors {
 
   return errors;
 }
+
+/** Shown under the admin-secret input when it is blank on submit. */
+export const ADMIN_SECRET_REQUIRED = "Enter the admin secret.";
+
+/** Form-level banner when field checks fail on the client. */
+export const FIELDS_NEED_ATTENTION = "Some fields need attention before drafting.";
+
+/** Form-level banner when submit is attempted on a deployment without the Python engine. */
+export const ENGINE_UNAVAILABLE =
+  "Drafting runs only where the Python engine is installed, e.g. a local checkout. See the dashboard README.";
+
+/**
+ * The admin-secret error to show before any network call, or `""` when the secret is non-blank.
+ *
+ * Only blankness is checked here: whether the secret is *right* is the server's call, and its
+ * "Not authorized" reply is handled separately.
+ */
+export function adminSecretClientError(secret: string): string {
+  return secret.trim() === "" ? ADMIN_SECRET_REQUIRED : "";
+}
+
+export type PreSubmitResult =
+  | { ok: true }
+  | { ok: false; fieldErrors: FieldErrors; adminSecretError: string; error: string };
+
+/**
+ * Everything the workspace checks before calling `formulateCampaign`. Pure, so the "no network
+ * call unless this passes" gate is unit-testable without rendering React.
+ *
+ * Field and secret checks both run, so every problem is shown at once. `error` is the form-level
+ * banner text, or `""` when only the secret is at fault (its message sits under its own input).
+ */
+export function preSubmitCheck(
+  values: FormulationFormValues,
+  adminSecret: string,
+  engineAvailable: boolean,
+): PreSubmitResult {
+  if (!engineAvailable) {
+    return { ok: false, fieldErrors: {}, adminSecretError: "", error: ENGINE_UNAVAILABLE };
+  }
+  const fieldErrors = clientFieldErrors(values);
+  const adminSecretError = adminSecretClientError(adminSecret);
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+  if (!hasFieldErrors && adminSecretError === "") return { ok: true };
+  return {
+    ok: false,
+    fieldErrors,
+    adminSecretError,
+    error: hasFieldErrors ? FIELDS_NEED_ATTENTION : "",
+  };
+}
