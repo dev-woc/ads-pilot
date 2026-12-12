@@ -1,0 +1,542 @@
+{
+  "brief": {
+    "input": {
+      "product_offer": "Daycare enrollment for infants and preschoolers (ages 0-5)",
+      "target_customer": "Parents of children aged 0-5 living or working near the daycare",
+      "weekly_budget": "250.00",
+      "goal": "minimize_cpa_leads",
+      "min_weekly_leads": 5,
+      "geo": {
+        "center_label": "Daycare Hub, Springfield",
+        "lat": "39.7817",
+        "lon": "-89.6501",
+        "radius": "10.00",
+        "distance_unit": "mile"
+      },
+      "platform": "meta"
+    },
+    "objective": {
+      "value": "OUTCOME_LEADS",
+      "reasoning": "The goal is cost per qualified lead (tour request / enrollment inquiry), so the campaign objective is lead generation. OUTCOME_LEADS is a current Meta objective value; the legacy CONVERSIONS value is being replaced (https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group/). A floor of 5 lead(s) per week is requested, so the split keeps every ad set above the platform minimum instead of starving the budget down to the cheapest single ad set."
+    },
+    "budget_split": {
+      "weekly_cap": "250.00",
+      "ad_sets": [
+        {
+          "name": "broad-local",
+          "audience": {
+            "age_min": 18,
+            "age_max": 65,
+            "genders": [],
+            "interests": [],
+            "placements": [],
+            "geo": {
+              "center_label": "Daycare Hub, Springfield",
+              "lat": "39.7817",
+              "lon": "-89.6501",
+              "radius": "10.00",
+              "distance_unit": "mile"
+            },
+            "reasoning": "Broad local reach: parents in the service area with no interest narrowing, so Meta's delivery can find the cheapest lead within 10.00 mile(s) around 'Daycare Hub, Springfield'."
+          },
+          "weekly_budget": "125.00",
+          "reasoning": "Largest share: broad targeting gives the algorithm the most room to learn which placements and creatives produce enrollment inquiries.",
+          "daily_budget": "17.86"
+        },
+        {
+          "name": "interest-parents",
+          "audience": {
+            "age_min": 25,
+            "age_max": 45,
+            "genders": [],
+            "interests": [
+              "parents with young children",
+              "daycare",
+              "preschool"
+            ],
+            "placements": [],
+            "geo": {
+              "center_label": "Daycare Hub, Springfield",
+              "lat": "39.7817",
+              "lon": "-89.6501",
+              "radius": "10.00",
+              "distance_unit": "mile"
+            },
+            "reasoning": "Interest and age narrowing toward parents of young children; kept inside the same 10.00 mile(s) around 'Daycare Hub, Springfield' radius so the commute is realistic."
+          },
+          "weekly_budget": "87.50",
+          "reasoning": "Second share: a narrower audience tests whether interest targeting beats broad delivery on cost per tour request.",
+          "daily_budget": "12.50"
+        },
+        {
+          "name": "retargeting-placeholder",
+          "audience": {
+            "age_min": 18,
+            "age_max": 65,
+            "genders": [],
+            "interests": [],
+            "placements": [],
+            "geo": {
+              "center_label": "Daycare Hub, Springfield",
+              "lat": "39.7817",
+              "lon": "-89.6501",
+              "radius": "10.00",
+              "distance_unit": "mile"
+            },
+            "reasoning": "Placeholder retargeting audience for site visitors and form starters, still scoped to 10.00 mile(s) around 'Daycare Hub, Springfield'; the underlying custom audience does not exist yet, so this ad set cannot be launched as-is."
+          },
+          "weekly_budget": "37.50",
+          "reasoning": "Smallest share: reserved for warm traffic once a pixel or server-side event is recording enrollment inquiries. Until then it is a placeholder, not a live ad set.",
+          "daily_budget": "5.36"
+        }
+      ],
+      "reasoning": "Weekly budget 250.00 is the confirmed cap (docs/PRD.md section 2) and is the source of truth; the daily figure is derived only for platforms that require one. Shares are weighted toward broad delivery first. A floor of 5 lead(s) per week is requested, so the split keeps every ad set above the platform minimum instead of starving the budget down to the cheapest single ad set.",
+      "weekly_total": "250.00",
+      "daily_total": "35.71"
+    },
+    "bidding": {
+      "value": "LOWEST_COST_WITHOUT_CAP",
+      "bid_amount": null,
+      "reasoning": "No lead-conversion history exists yet for this account, so any cost cap would be a guess; LOWEST_COST_WITHOUT_CAP lets Meta spend the full weekly budget and gather enough lead signal first. Revisit COST_CAP once the lead-submission conversion event is confirmed (docs/PRD.md section 2 blocker). Meta defaults to LOWEST_COST_WITH_BID_CAP when a campaign is created through the API without a strategy, so the brief states LOWEST_COST_WITHOUT_CAP explicitly rather than relying on that default."
+    },
+    "generated_by": "rules",
+    "warnings": [
+      "A retargeting ad set is a placeholder: no lead-tracking pixel or server-side conversion event is confirmed yet, so warm audiences cannot be built until daycare-hub wires one up (docs/PRD.md section 2 blocker).",
+      "needs-jordan: no LLM provider key set; rule-based brief"
+    ]
+  },
+  "creative": {
+    "brief_objective": "OUTCOME_LEADS",
+    "ad_sets": [
+      {
+        "ad_set_name": "broad-local",
+        "headlines": [
+          {
+            "field": "headline",
+            "text": "Daycare enrollment for infants and…",
+            "truncated": true,
+            "original_length": 86
+          },
+          {
+            "field": "headline",
+            "text": "Now enrolling: Daycare enrollment for…",
+            "truncated": true,
+            "original_length": 73
+          }
+        ],
+        "primary_texts": [
+          {
+            "field": "primary_text",
+            "text": "Looking for Daycare enrollment for infants and preschoolers (ages 0-5) near Daycare Hub, Springfield? We are 10 miles away…",
+            "truncated": true,
+            "original_length": 159
+          },
+          {
+            "field": "primary_text",
+            "text": "Parents of children aged 0-5 living or working near the daycare in Daycare Hub, Springfield: tour our Daycare enrollment…",
+            "truncated": true,
+            "original_length": 220
+          },
+          {
+            "field": "primary_text",
+            "text": "Choosing Daycare enrollment for infants and preschoolers (ages 0-5) is a big decision. Book a visit at our Daycare Hub…",
+            "truncated": true,
+            "original_length": 199
+          }
+        ],
+        "descriptions": [
+          {
+            "field": "description",
+            "text": "Enrollment open",
+            "truncated": false,
+            "original_length": 15
+          },
+          {
+            "field": "description",
+            "text": "Book a tour today",
+            "truncated": false,
+            "original_length": 17
+          },
+          {
+            "field": "description",
+            "text": "Limited spots",
+            "truncated": false,
+            "original_length": 13
+          }
+        ],
+        "concepts": [
+          {
+            "format": "image",
+            "title": "Bright classroom, real children",
+            "visual_direction": "Photograph a morning circle time in the main room: children seated on the rug, a teacher kneeling at eye level, natural light from the window behind them.",
+            "composition": "Wide 4:5 frame; children in the lower two thirds, the teacher off-centre right, and a clear band across the top third for the headline.",
+            "on_screen_text": "Enrolling now",
+            "duration_seconds": null,
+            "rationale": "A still frame for broad-local: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "image",
+            "title": "The hand-off at the door",
+            "visual_direction": "Photograph a parent handing a child to a teacher at the entrance: the parent's face stays out of frame, the child and teacher are clearly visible and at ease.",
+            "composition": "Vertical 9:16 frame; the doorway on the left third, warm daylight, and the on-screen text kept in the top fifth where the news feed crop cannot reach it.",
+            "on_screen_text": "Care you can visit",
+            "duration_seconds": null,
+            "rationale": "A still frame for broad-local: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "image",
+            "title": "What the day actually looks like",
+            "visual_direction": "A three-up grid shot in one morning: snack time, outdoor play, and the nap room with cots made up. Same day, same light, so the grid reads as a single morning.",
+            "composition": "Square 1:1 frame split into three equal columns with a thin white gutter; one short caption under each column and the headline beneath the grid.",
+            "on_screen_text": "A day at Daycare Hub, Springfield",
+            "duration_seconds": null,
+            "rationale": "A still frame for broad-local: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "image",
+            "title": "Walk the route to us",
+            "visual_direction": "A simple illustrated map from the nearest main road to the centre door, drawn in two colours on a plain background - no photographs.",
+            "composition": "Square 1:1 frame; the map fills the lower three quarters and the headline sits on a plain band across the top.",
+            "on_screen_text": "10 miles from Daycare Hub, Springfield",
+            "duration_seconds": null,
+            "rationale": "A still frame for broad-local: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "video",
+            "title": "A morning in 15 seconds",
+            "visual_direction": "Handheld phone footage of drop-off, circle time and outdoor play, cut in the order the day actually happens. Room audio throughout, no music bed.",
+            "composition": "Vertical 9:16; one shot per beat, cut on movement, with the offer held on screen for the last three seconds over a still frame.",
+            "on_screen_text": "Enrolling now - Daycare Hub, Springfield",
+            "duration_seconds": 15,
+            "rationale": "A 15-second vertical cut for broad-local: short enough to hold attention past the first three seconds, and it shows the rooms parents are actually deciding about."
+          },
+          {
+            "format": "video",
+            "title": "Tour, without leaving the sofa",
+            "visual_direction": "A continuous walk-through of the entrance, the main room, the kitchen and the outdoor space, filmed in one take by a teacher talking to camera.",
+            "composition": "Vertical 9:16; room names appear as lower-third captions and the call to action stays pinned above the caption bar for the whole run.",
+            "on_screen_text": "Book a tour",
+            "duration_seconds": 30,
+            "rationale": "A 30-second vertical cut for broad-local: short enough to hold attention past the first three seconds, and it shows the rooms parents are actually deciding about."
+          },
+          {
+            "format": "video",
+            "title": "Parents ask, we answer",
+            "visual_direction": "Three quick talking-head answers to the questions parents actually ask - ratios, illness policy and what a first week looks like - with a different staff member for each one.",
+            "composition": "Vertical 9:16; the question fills the frame as a title card, the answer plays to camera, and the card returns at the end with the booking line.",
+            "on_screen_text": "Ask us anything",
+            "duration_seconds": 20,
+            "rationale": "A 20-second vertical cut for broad-local: short enough to hold attention past the first three seconds, and it shows the rooms parents are actually deciding about."
+          }
+        ]
+      },
+      {
+        "ad_set_name": "interest-parents",
+        "headlines": [
+          {
+            "field": "headline",
+            "text": "Daycare enrollment for infants and…",
+            "truncated": true,
+            "original_length": 86
+          },
+          {
+            "field": "headline",
+            "text": "Now enrolling: Daycare enrollment for…",
+            "truncated": true,
+            "original_length": 73
+          }
+        ],
+        "primary_texts": [
+          {
+            "field": "primary_text",
+            "text": "Looking for Daycare enrollment for infants and preschoolers (ages 0-5) near Daycare Hub, Springfield? We are 10 miles away…",
+            "truncated": true,
+            "original_length": 159
+          },
+          {
+            "field": "primary_text",
+            "text": "Parents of children aged 0-5 living or working near the daycare in Daycare Hub, Springfield: tour our Daycare enrollment…",
+            "truncated": true,
+            "original_length": 220
+          },
+          {
+            "field": "primary_text",
+            "text": "Choosing Daycare enrollment for infants and preschoolers (ages 0-5) is a big decision. Book a visit at our Daycare Hub…",
+            "truncated": true,
+            "original_length": 199
+          }
+        ],
+        "descriptions": [
+          {
+            "field": "description",
+            "text": "Enrollment open",
+            "truncated": false,
+            "original_length": 15
+          },
+          {
+            "field": "description",
+            "text": "Book a tour today",
+            "truncated": false,
+            "original_length": 17
+          },
+          {
+            "field": "description",
+            "text": "Limited spots",
+            "truncated": false,
+            "original_length": 13
+          }
+        ],
+        "concepts": [
+          {
+            "format": "image",
+            "title": "Bright classroom, real children",
+            "visual_direction": "Photograph a morning circle time in the main room: children seated on the rug, a teacher kneeling at eye level, natural light from the window behind them.",
+            "composition": "Wide 4:5 frame; children in the lower two thirds, the teacher off-centre right, and a clear band across the top third for the headline.",
+            "on_screen_text": "Enrolling now",
+            "duration_seconds": null,
+            "rationale": "A still frame for interest-parents: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "image",
+            "title": "The hand-off at the door",
+            "visual_direction": "Photograph a parent handing a child to a teacher at the entrance: the parent's face stays out of frame, the child and teacher are clearly visible and at ease.",
+            "composition": "Vertical 9:16 frame; the doorway on the left third, warm daylight, and the on-screen text kept in the top fifth where the news feed crop cannot reach it.",
+            "on_screen_text": "Care you can visit",
+            "duration_seconds": null,
+            "rationale": "A still frame for interest-parents: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "image",
+            "title": "What the day actually looks like",
+            "visual_direction": "A three-up grid shot in one morning: snack time, outdoor play, and the nap room with cots made up. Same day, same light, so the grid reads as a single morning.",
+            "composition": "Square 1:1 frame split into three equal columns with a thin white gutter; one short caption under each column and the headline beneath the grid.",
+            "on_screen_text": "A day at Daycare Hub, Springfield",
+            "duration_seconds": null,
+            "rationale": "A still frame for interest-parents: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "image",
+            "title": "Walk the route to us",
+            "visual_direction": "A simple illustrated map from the nearest main road to the centre door, drawn in two colours on a plain background - no photographs.",
+            "composition": "Square 1:1 frame; the map fills the lower three quarters and the headline sits on a plain band across the top.",
+            "on_screen_text": "10 miles from Daycare Hub, Springfield",
+            "duration_seconds": null,
+            "rationale": "A still frame for interest-parents: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "video",
+            "title": "A morning in 15 seconds",
+            "visual_direction": "Handheld phone footage of drop-off, circle time and outdoor play, cut in the order the day actually happens. Room audio throughout, no music bed.",
+            "composition": "Vertical 9:16; one shot per beat, cut on movement, with the offer held on screen for the last three seconds over a still frame.",
+            "on_screen_text": "Enrolling now - Daycare Hub, Springfield",
+            "duration_seconds": 15,
+            "rationale": "A 15-second vertical cut for interest-parents: short enough to hold attention past the first three seconds, and it shows the rooms parents are actually deciding about."
+          },
+          {
+            "format": "video",
+            "title": "Tour, without leaving the sofa",
+            "visual_direction": "A continuous walk-through of the entrance, the main room, the kitchen and the outdoor space, filmed in one take by a teacher talking to camera.",
+            "composition": "Vertical 9:16; room names appear as lower-third captions and the call to action stays pinned above the caption bar for the whole run.",
+            "on_screen_text": "Book a tour",
+            "duration_seconds": 30,
+            "rationale": "A 30-second vertical cut for interest-parents: short enough to hold attention past the first three seconds, and it shows the rooms parents are actually deciding about."
+          },
+          {
+            "format": "video",
+            "title": "Parents ask, we answer",
+            "visual_direction": "Three quick talking-head answers to the questions parents actually ask - ratios, illness policy and what a first week looks like - with a different staff member for each one.",
+            "composition": "Vertical 9:16; the question fills the frame as a title card, the answer plays to camera, and the card returns at the end with the booking line.",
+            "on_screen_text": "Ask us anything",
+            "duration_seconds": 20,
+            "rationale": "A 20-second vertical cut for interest-parents: short enough to hold attention past the first three seconds, and it shows the rooms parents are actually deciding about."
+          }
+        ]
+      },
+      {
+        "ad_set_name": "retargeting-placeholder",
+        "headlines": [
+          {
+            "field": "headline",
+            "text": "Daycare enrollment for infants and…",
+            "truncated": true,
+            "original_length": 86
+          },
+          {
+            "field": "headline",
+            "text": "Now enrolling: Daycare enrollment for…",
+            "truncated": true,
+            "original_length": 73
+          }
+        ],
+        "primary_texts": [
+          {
+            "field": "primary_text",
+            "text": "Looking for Daycare enrollment for infants and preschoolers (ages 0-5) near Daycare Hub, Springfield? We are 10 miles away…",
+            "truncated": true,
+            "original_length": 159
+          },
+          {
+            "field": "primary_text",
+            "text": "Parents of children aged 0-5 living or working near the daycare in Daycare Hub, Springfield: tour our Daycare enrollment…",
+            "truncated": true,
+            "original_length": 220
+          },
+          {
+            "field": "primary_text",
+            "text": "Choosing Daycare enrollment for infants and preschoolers (ages 0-5) is a big decision. Book a visit at our Daycare Hub…",
+            "truncated": true,
+            "original_length": 199
+          }
+        ],
+        "descriptions": [
+          {
+            "field": "description",
+            "text": "Enrollment open",
+            "truncated": false,
+            "original_length": 15
+          },
+          {
+            "field": "description",
+            "text": "Book a tour today",
+            "truncated": false,
+            "original_length": 17
+          },
+          {
+            "field": "description",
+            "text": "Limited spots",
+            "truncated": false,
+            "original_length": 13
+          }
+        ],
+        "concepts": [
+          {
+            "format": "image",
+            "title": "Bright classroom, real children",
+            "visual_direction": "Photograph a morning circle time in the main room: children seated on the rug, a teacher kneeling at eye level, natural light from the window behind them.",
+            "composition": "Wide 4:5 frame; children in the lower two thirds, the teacher off-centre right, and a clear band across the top third for the headline.",
+            "on_screen_text": "Enrolling now",
+            "duration_seconds": null,
+            "rationale": "A still frame for retargeting-placeholder: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "image",
+            "title": "The hand-off at the door",
+            "visual_direction": "Photograph a parent handing a child to a teacher at the entrance: the parent's face stays out of frame, the child and teacher are clearly visible and at ease.",
+            "composition": "Vertical 9:16 frame; the doorway on the left third, warm daylight, and the on-screen text kept in the top fifth where the news feed crop cannot reach it.",
+            "on_screen_text": "Care you can visit",
+            "duration_seconds": null,
+            "rationale": "A still frame for retargeting-placeholder: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "image",
+            "title": "What the day actually looks like",
+            "visual_direction": "A three-up grid shot in one morning: snack time, outdoor play, and the nap room with cots made up. Same day, same light, so the grid reads as a single morning.",
+            "composition": "Square 1:1 frame split into three equal columns with a thin white gutter; one short caption under each column and the headline beneath the grid.",
+            "on_screen_text": "A day at Daycare Hub, Springfield",
+            "duration_seconds": null,
+            "rationale": "A still frame for retargeting-placeholder: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "image",
+            "title": "Walk the route to us",
+            "visual_direction": "A simple illustrated map from the nearest main road to the centre door, drawn in two colours on a plain background - no photographs.",
+            "composition": "Square 1:1 frame; the map fills the lower three quarters and the headline sits on a plain band across the top.",
+            "on_screen_text": "10 miles from Daycare Hub, Springfield",
+            "duration_seconds": null,
+            "rationale": "A still frame for retargeting-placeholder: cheap to reshoot, legible at feed size, and the top third is kept clear so nothing important is cropped."
+          },
+          {
+            "format": "video",
+            "title": "A morning in 15 seconds",
+            "visual_direction": "Handheld phone footage of drop-off, circle time and outdoor play, cut in the order the day actually happens. Room audio throughout, no music bed.",
+            "composition": "Vertical 9:16; one shot per beat, cut on movement, with the offer held on screen for the last three seconds over a still frame.",
+            "on_screen_text": "Enrolling now - Daycare Hub, Springfield",
+            "duration_seconds": 15,
+            "rationale": "A 15-second vertical cut for retargeting-placeholder: short enough to hold attention past the first three seconds, and it shows the rooms parents are actually deciding about."
+          },
+          {
+            "format": "video",
+            "title": "Tour, without leaving the sofa",
+            "visual_direction": "A continuous walk-through of the entrance, the main room, the kitchen and the outdoor space, filmed in one take by a teacher talking to camera.",
+            "composition": "Vertical 9:16; room names appear as lower-third captions and the call to action stays pinned above the caption bar for the whole run.",
+            "on_screen_text": "Book a tour",
+            "duration_seconds": 30,
+            "rationale": "A 30-second vertical cut for retargeting-placeholder: short enough to hold attention past the first three seconds, and it shows the rooms parents are actually deciding about."
+          },
+          {
+            "format": "video",
+            "title": "Parents ask, we answer",
+            "visual_direction": "Three quick talking-head answers to the questions parents actually ask - ratios, illness policy and what a first week looks like - with a different staff member for each one.",
+            "composition": "Vertical 9:16; the question fills the frame as a title card, the answer plays to camera, and the card returns at the end with the booking line.",
+            "on_screen_text": "Ask us anything",
+            "duration_seconds": 20,
+            "rationale": "A 20-second vertical cut for retargeting-placeholder: short enough to hold attention past the first three seconds, and it shows the rooms parents are actually deciding about."
+          }
+        ]
+      }
+    ],
+    "generated_by": "templates",
+    "limits": {
+      "primary_text": 125,
+      "headline": 40,
+      "description": 30,
+      "max_variants_per_field": 5
+    },
+    "warnings": [
+      "needs-jordan: no LLM provider key set; template-based creative",
+      "broad-local: headline copy was 86 characters, truncated to the 40-character limit (now 35).",
+      "broad-local: headline copy was 99 characters, truncated to the 40-character limit (now 35).",
+      "broad-local: a headline variant was a duplicate after truncation and was dropped.",
+      "broad-local: headline copy was 73 characters, truncated to the 40-character limit (now 38).",
+      "broad-local: only 2 distinct headline variant(s) survived the 40-character limit; 3 were requested.",
+      "broad-local: primary_text copy was 159 characters, truncated to the 125-character limit (now 123).",
+      "broad-local: primary_text copy was 220 characters, truncated to the 125-character limit (now 121).",
+      "broad-local: primary_text copy was 199 characters, truncated to the 125-character limit (now 119).",
+      "interest-parents: headline copy was 86 characters, truncated to the 40-character limit (now 35).",
+      "interest-parents: headline copy was 99 characters, truncated to the 40-character limit (now 35).",
+      "interest-parents: a headline variant was a duplicate after truncation and was dropped.",
+      "interest-parents: headline copy was 73 characters, truncated to the 40-character limit (now 38).",
+      "interest-parents: only 2 distinct headline variant(s) survived the 40-character limit; 3 were requested.",
+      "interest-parents: primary_text copy was 159 characters, truncated to the 125-character limit (now 123).",
+      "interest-parents: primary_text copy was 220 characters, truncated to the 125-character limit (now 121).",
+      "interest-parents: primary_text copy was 199 characters, truncated to the 125-character limit (now 119).",
+      "retargeting-placeholder: headline copy was 86 characters, truncated to the 40-character limit (now 35).",
+      "retargeting-placeholder: headline copy was 99 characters, truncated to the 40-character limit (now 35).",
+      "retargeting-placeholder: a headline variant was a duplicate after truncation and was dropped.",
+      "retargeting-placeholder: headline copy was 73 characters, truncated to the 40-character limit (now 38).",
+      "retargeting-placeholder: only 2 distinct headline variant(s) survived the 40-character limit; 3 were requested.",
+      "retargeting-placeholder: primary_text copy was 159 characters, truncated to the 125-character limit (now 123).",
+      "retargeting-placeholder: primary_text copy was 220 characters, truncated to the 125-character limit (now 121).",
+      "retargeting-placeholder: primary_text copy was 199 characters, truncated to the 125-character limit (now 119)."
+    ]
+  },
+  "warnings": [
+    "A retargeting ad set is a placeholder: no lead-tracking pixel or server-side conversion event is confirmed yet, so warm audiences cannot be built until daycare-hub wires one up (docs/PRD.md section 2 blocker).",
+    "needs-jordan: no LLM provider key set; rule-based brief",
+    "needs-jordan: no LLM provider key set; template-based creative",
+    "broad-local: headline copy was 86 characters, truncated to the 40-character limit (now 35).",
+    "broad-local: headline copy was 99 characters, truncated to the 40-character limit (now 35).",
+    "broad-local: a headline variant was a duplicate after truncation and was dropped.",
+    "broad-local: headline copy was 73 characters, truncated to the 40-character limit (now 38).",
+    "broad-local: only 2 distinct headline variant(s) survived the 40-character limit; 3 were requested.",
+    "broad-local: primary_text copy was 159 characters, truncated to the 125-character limit (now 123).",
+    "broad-local: primary_text copy was 220 characters, truncated to the 125-character limit (now 121).",
+    "broad-local: primary_text copy was 199 characters, truncated to the 125-character limit (now 119).",
+    "interest-parents: headline copy was 86 characters, truncated to the 40-character limit (now 35).",
+    "interest-parents: headline copy was 99 characters, truncated to the 40-character limit (now 35).",
+    "interest-parents: a headline variant was a duplicate after truncation and was dropped.",
+    "interest-parents: headline copy was 73 characters, truncated to the 40-character limit (now 38).",
+    "interest-parents: only 2 distinct headline variant(s) survived the 40-character limit; 3 were requested.",
+    "interest-parents: primary_text copy was 159 characters, truncated to the 125-character limit (now 123).",
+    "interest-parents: primary_text copy was 220 characters, truncated to the 125-character limit (now 121).",
+    "interest-parents: primary_text copy was 199 characters, truncated to the 125-character limit (now 119).",
+    "retargeting-placeholder: headline copy was 86 characters, truncated to the 40-character limit (now 35).",
+    "retargeting-placeholder: headline copy was 99 characters, truncated to the 40-character limit (now 35).",
+    "retargeting-placeholder: a headline variant was a duplicate after truncation and was dropped.",
+    "retargeting-placeholder: headline copy was 73 characters, truncated to the 40-character limit (now 38).",
+    "retargeting-placeholder: only 2 distinct headline variant(s) survived the 40-character limit; 3 were requested.",
+    "retargeting-placeholder: primary_text copy was 159 characters, truncated to the 125-character limit (now 123).",
+    "retargeting-placeholder: primary_text copy was 220 characters, truncated to the 125-character limit (now 121).",
+    "retargeting-placeholder: primary_text copy was 199 characters, truncated to the 125-character limit (now 119)."
+  ]
+}
