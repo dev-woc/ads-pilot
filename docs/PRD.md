@@ -75,6 +75,33 @@ In scope:
 - **Export**: copy-to-clipboard / downloadable brief (JSON or
   Markdown) a human pastes into Ads Manager. No live API calls.
 
+### Creative copy limits — recommended lengths, not hard caps
+
+The creative generator sizes copy to **recommended** lengths, which are
+what Meta shows before it cuts the text off — not platform maximums:
+
+- **Primary text: 125 characters** recommended.
+- **Headline: a 27–40 range.** Facebook Feed shows about 27 characters
+  before cutting off, Instagram shows 40, Reels up to 55. The flat
+  default of 40 is the *top* (loosest) end of that range; 27 is the
+  Feed-safe choice, and the generator takes `MetaCopyLimits(headline=27)`
+  if the Feed headline is the placement that matters.
+- **Description: 25–30** recommended.
+- Up to **5 variants** of each per ad.
+
+Sources: <https://lookatyouradcopy.com/meta-ad-character-limits/> (the
+source of the flat 125/40/30 defaults and the 5-per-ad figure) and
+<https://adspreview.us/guides/facebook-ads-character-limits> (the 27–40
+headline range, 25–30 description). Meta's own Ads Guide for a Facebook
+Feed image ad gives "Primary Text: 50–150, Headline: 27" —
+<https://www.facebook.com/business/ads-guide/update/image>.
+
+**No hard cap is enforced.** adspreview.us reports technical maxima of
+**63,206** (primary text), **255** (headline) and **200**
+(description), but no official Meta source confirming those could be
+found, so they are third-party figures only. The generator applies the
+recommended lengths above, overridable per field.
+
 Out of scope for v2 (parked, not cancelled):
 - Autonomous budget/bid changes against daycare-hub's real account.
 - Google Ads / TikTok Ads adapters.

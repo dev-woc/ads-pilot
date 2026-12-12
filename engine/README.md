@@ -69,6 +69,93 @@ if the LLM reply is malformed, fails validation, or proposes budgets over the ca
 generator falls back to it and appends a warning. Without a key the brief carries
 `needs-jordan: no LLM provider key set; rule-based brief`.
 
+## Creative generator
+
+`ads_pilot_engine.creative` turns a campaign brief into Meta ad copy — headline, primary
+text and description variants, plus image/video concept briefs — for each ad set in the
+brief. Deterministic templates come first; an LLM can write the copy on top, but is never
+required to import or run the package. Concepts are text descriptions only: no asset URLs,
+no bytes, no upload handles. Nothing here calls a live ads API.
+
+```python
+from ads_pilot_engine.brief import generate_brief
+from ads_pilot_engine.creative import generate_creative
+
+brief = generate_brief({...})
+creative = generate_creative(brief)  # templates, no provider configured
+creative = generate_creative(brief, llm=llm, variants=3, policy="truncate")
+```
+
+```python
+def generate_creative(
+    brief: CampaignBrief,
+    *,
+    llm: BriefLLM | None = None,
+    variants: int = 3,
+    policy: Policy = "truncate",
+    limits: MetaCopyLimits = META_LIMITS,
+) -> CreativeSet
+```
+
+`variants` is how many distinct strings to aim for per field, and must be between 1 and
+`limits.max_variants_per_field` (5 here). `policy` decides what happens to copy longer than
+its field's limit: `"truncate"` cuts it at a word boundary, appends `…` and records a warning;
+`"reject"` raises `CopyLimitError`. LLM copy goes through the same `enforce` call as template
+copy, so over-long text is a policy question either way, not a special case. Any other LLM
+failure (transport, malformed JSON, wrong shape, a missing ad set) falls back to the
+templates with a warning. `generate_creative` raises `CreativeInputError` for an unusable
+brief or argument.
+
+**Copy limits** (`MetaCopyLimits`, all fields overridable). These are *recommended lengths
+before Meta cuts the text off*, **not hard caps**:
+
+| field          | default | source                                                                     |
+| -------------- | ------- | -------------------------------------------------------------------------- |
+| `primary_text` | 125     | [lookatyouradcopy.com](https://lookatyouradcopy.com/meta-ad-character-limits/) |
+| `headline`     | 40      | top of the 27–40 range at [adspreview.us](https://adspreview.us/guides/facebook-ads-character-limits) |
+| `description`  | 30      | [lookatyouradcopy.com](https://lookatyouradcopy.com/meta-ad-character-limits/) (adspreview.us: 25–30) |
+| `max_variants_per_field` | 5 | up to 5 of each per ad |
+
+The flat 125/40/30 triple and the 5-per-ad figure come from lookatyouradcopy.com, which
+presents them as recommended lengths. adspreview.us gives the headline as a **range, 27–40**
+— Facebook Feed shows about 27 characters before cutting off, Instagram 40, Reels up to 55 —
+so the default `headline=40` is the loosest end of it and `MetaCopyLimits(headline=27)` is the
+Feed-safe choice. Description is 25–30 recommended there. Meta's own Ads Guide for a Facebook
+Feed image ad gives "Primary Text: 50–150, Headline: 27"
+(<https://www.facebook.com/business/ads-guide/update/image>).
+
+**No hard cap is enforced.** adspreview.us reports technical maxima of **63,206** (primary
+text), **255** (headline) and **200** (description), but no official Meta source confirming
+those could be found, so they are third-party figures only. Pass tighter or looser limits per
+field via `MetaCopyLimits` and they are what gets applied, including on the models built by
+hand (`AdSetCreative` validates against the limits in its pydantic context).
+
+**Length counting**: `len(str)` — Unicode code points. An emoji with a variation selector or
+a zero-width-joiner family sequence counts as several characters, and a combining accent as
+two, so such copy looks shorter to a human than it is here.
+
+### Campaign formulation (brief + creative)
+
+One command runs both generators over the same input and writes a single draft:
+
+```bash
+python -m ads_pilot_engine.formulate --input FILE [--format json|markdown] [--no-llm] \
+    [--variants N] [--policy truncate|reject] [--output PATH]
+```
+
+- `--input FILE` — the brief input JSON (same schema as `generate_brief`).
+- `--format json|markdown` — output shape.
+- `--no-llm` — template/rule-based only; no provider key is read.
+- `--variants N` — variants per copy field (1–5).
+- `--policy truncate|reject` — behaviour on over-long copy.
+- `--output PATH` — write to a file instead of stdout.
+
+Output is one JSON object — `{"brief": ..., "creative": ..., "warnings": [...]}` — or a
+Markdown document. **Exit codes**: `0` success, `2` invalid input or rejected copy (a
+one-line `error: ...` on stderr, no traceback). Draft/export only: no live ads API calls, no
+budget moved. Example input: `engine/tests/brief/fixtures/daycare_hub.json` (daycare-hub,
+$250/week, goal `minimize_cpa_leads`).
+
 ## Mock Meta adapter
 
 `ads_pilot_engine.adapters.MockMetaAdapter` serves campaigns from a bundled JSON fixture

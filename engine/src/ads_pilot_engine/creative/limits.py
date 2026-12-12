@@ -1,24 +1,31 @@
 """Meta copy length limits and the ``truncate`` / ``reject`` enforcement policy.
 
 These are *recommended lengths before Meta cuts the text off*, **not hard platform caps**.
-Third-party guides agree on primary text ~125 characters, headline ~40 and description ~30:
+Two third-party guides are cited below, and they do not say quite the same thing, so each
+figure is attributed to the source that actually states it:
 
-* https://lookatyouradcopy.com/meta-ad-character-limits/ - "primary text: 125 characters,
-  headline: 40, description: 30", and up to 5 primary texts / 5 headlines / 5 descriptions
-  per ad, which Meta mixes per person.
+* https://lookatyouradcopy.com/meta-ad-character-limits/ - the source of the flat defaults
+  used here: "primary text: 125 characters, headline: 40, description: 30", and up to 5
+  primary texts / 5 headlines / 5 descriptions per ad, which Meta mixes per person. That page
+  presents them as recommended lengths, not hard caps.
 * https://www.facebook.com/business/ads-guide/update/image - Meta's own Ads Guide for a
   Facebook Feed image ad gives "Primary Text: 50-150 characters" and "Headline: 27
   characters", with no description figure on that page. The 27-character Facebook Feed
   headline is a stricter option than the 40 used here: pass
   ``MetaCopyLimits(headline=27)`` if the feed headline is the placement that matters.
-* https://adspreview.us/guides/facebook-ads-character-limits and
-  https://blog.adnabu.com/facebook-ads/facebook-ad-specs/ - the same 125/40/30 figures, and
-  a note that the headline is cut around 25-30 characters in some placements.
+* https://adspreview.us/guides/facebook-ads-character-limits - primary text 125 characters
+  recommended; a headline **range** of 27-40, because Facebook Feed shows about 27 characters
+  before cutting off, Instagram shows 40, and Reels goes up to 55; description 25-30
+  recommended. So the default ``headline=40`` is the top (loosest) end of that range, and 27
+  is the Feed-safe choice - the same ``MetaCopyLimits(headline=27)`` call as above.
 
-The *hard* maximums are reported differently by different sites (headline 255; primary text
-about 3,000 or 63,206), and Meta's own hard maximums could not be confirmed from an official
-source for this issue, so no hard cap is enforced here - only these defaults, which callers
-can override per field through :class:`MetaCopyLimits`.
+The *hard* technical maximums reported by
+https://adspreview.us/guides/facebook-ads-character-limits are 63,206 characters for primary
+text, 255 for headline and 200 for description. Meta's own Ads Guide states none of these and
+no official Meta source confirming them could be found for this issue, so they are
+third-party figures only: **no hard cap is enforced** by this module. The defaults below are
+recommended lengths a caller can tighten or loosen per field through
+:class:`MetaCopyLimits`.
 
 **Length counting.** Length is ``len(str)``: Unicode code points. That is what Meta's own
 counter is closest to, but it counts an emoji with a variation selector or a
@@ -52,9 +59,13 @@ _WHITESPACE = " \t\n\r\v\f"
 class MetaCopyLimits(BaseModel):
     """Per-field recommended copy lengths and the per-field variant budget.
 
-    Defaults follow the third-party consensus (see the module docstring). Every field is
-    overridable, so a caller that cares about one placement - Facebook Feed's 27-character
-    headline, say - can tighten the default without forking the module.
+    The defaults are the recommended lengths from
+    https://lookatyouradcopy.com/meta-ad-character-limits/ (see the module docstring) - not
+    hard caps, and not a figure every source agrees on: adspreview.us gives the headline as a
+    27-40 range rather than a flat 40, and Meta's own Ads Guide lists 27 for a Facebook Feed
+    headline. Every field is overridable, so a caller that cares about one placement -
+    Facebook Feed's 27-character headline, say - can tighten the default without forking the
+    module.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
