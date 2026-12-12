@@ -126,6 +126,7 @@ describe("the /formulate backend cannot call an ads API", () => {
       "app/formulate/actions.ts",
       "lib/formulation/defaults.ts",
       "lib/formulation/derive.ts",
+      "lib/formulation/engine-availability.ts",
       "lib/formulation/engine.ts",
       "lib/formulation/export.ts",
       "lib/formulation/formulate.ts",
@@ -164,6 +165,7 @@ describe("the /formulate backend cannot call an ads API", () => {
       "@/lib/formulation/types",
       "@/lib/admin-auth",
       "node:child_process",
+      "node:fs", // engine-availability.ts: a read-only existsSync probe
       "node:fs/promises",
       "node:os",
       "node:path",
