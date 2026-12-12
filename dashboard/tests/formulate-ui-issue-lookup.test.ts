@@ -1,0 +1,166 @@
+// The review editor's field-level issue lookups.
+//
+// `reviewIssues` produces one flat list of `{ severity, path, message }`; the editor renders that
+// list once in the Checks section and asks these helpers, per input, whether an error sits at
+// that exact field. So the property under test is *exact* path equality: a loose or prefix match
+// would put ad set 1's budget error on ad set 10's row, or a bid error on some longer sibling
+// path, which is worse than showing nothing.
+//
+// The last case is the integration one: it runs the real `reviewIssues` over the recorded engine
+// fixture with one budget broken, so the path strings the editor hard-codes are pinned against
+// the ones the exporter actually emits rather than against this file's own assumptions. The
+// broken value is "abc" (not "0") because the "0"/"0.00" error is being added in a parallel
+// change, while malformed money is already an error today.
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+import { reviewIssues } from "../lib/formulation/export";
+import type { CampaignFormulation, ReviewIssue } from "../lib/formulation/types";
+import { firstErrorAt, issuesAt } from "../lib/formulate-ui/issue-lookup";
+
+const FIXTURE_DIR = path.resolve(__dirname, "fixtures", "formulation");
+const jsonFixture = readFileSync(path.join(FIXTURE_DIR, "daycare-hub.formulation.json"), "utf8");
+
+function clone(): CampaignFormulation {
+  return JSON.parse(jsonFixture) as CampaignFormulation;
+}
+
+function issue(
+  severity: ReviewIssue["severity"],
+  path: string,
+  message = `${severity} at ${path}`,
+): ReviewIssue {
+  return { severity, path, message };
+}
+
+describe("issuesAt", () => {
+  it("returns every issue at the exact path, in order", () => {
+    const path = "brief.budget_split.ad_sets[0].weekly_budget";
+    const issues = [issue("error", path, "first"), issue("warning", path, "second")];
+    expect(issuesAt(issues, path).map((i) => i.message)).toEqual(["first", "second"]);
+  });
+
+  it("returns an empty array when nothing matches", () => {
+    const issues = [issue("error", "brief.budget_split.ad_sets[0].weekly_budget")];
+    expect(issuesAt(issues, "brief.bidding.bid_amount")).toEqual([]);
+  });
+
+  it("returns an empty array for an empty issue list", () => {
+    expect(issuesAt([], "brief.bidding.bid_amount")).toEqual([]);
+  });
+
+  it("does not match ad_sets[1] against ad_sets[10]", () => {
+    // The reason matching is exact rather than a prefix: `"…ad_sets[1]…"` is a prefix of
+    // `"…ad_sets[10]…"`, so a prefix match would attach ad set 1's error to ad set 10's row.
+    const one = "brief.budget_split.ad_sets[1].weekly_budget";
+    const ten = "brief.budget_split.ad_sets[10].weekly_budget";
+    const issues = [issue("error", ten)];
+    expect(issuesAt(issues, one)).toEqual([]);
+    expect(issuesAt(issues, ten)).toHaveLength(1);
+  });
+
+  it("does not match a longer path that starts with the field's own path", () => {
+    // Same hazard one level down: bid_amount is a prefix of bid_amount_note.
+    const issues = [issue("error", "brief.bidding.bid_amount_note")];
+    expect(issuesAt(issues, "brief.bidding.bid_amount")).toEqual([]);
+  });
+
+  it("does not match a parent or sibling path", () => {
+    const issues = [
+      issue("error", "brief.budget_split"),
+      issue("error", "brief.budget_split.ad_sets[0].daily_budget"),
+      issue("error", "brief.budget_split.ad_sets[0].weekly_budget"),
+    ];
+    expect(issuesAt(issues, "brief.budget_split.ad_sets[0].weekly_budget")).toHaveLength(1);
+  });
+});
+
+describe("firstErrorAt", () => {
+  const path = "brief.budget_split.ad_sets[0].weekly_budget";
+
+  it("returns the message of the error at that path", () => {
+    expect(firstErrorAt([issue("error", path, '"abc" is not a valid amount')], path)).toBe(
+      '"abc" is not a valid amount',
+    );
+  });
+
+  it("returns null when nothing matches", () => {
+    expect(firstErrorAt([issue("error", "brief.bidding.bid_amount")], path)).toBeNull();
+    expect(firstErrorAt([], path)).toBeNull();
+  });
+
+  it("ignores warnings at that path", () => {
+    // Warnings never disable export, so a field with only a warning must not be marked invalid.
+    expect(firstErrorAt([issue("warning", path)], path)).toBeNull();
+    expect(firstErrorAt([issue("warning", path), issue("warning", path)], path)).toBeNull();
+  });
+
+  it("skips a warning to reach a later error at the same path", () => {
+    const issues = [issue("warning", path, "warn"), issue("error", path, "err")];
+    expect(firstErrorAt(issues, path)).toBe("err");
+  });
+
+  it("returns the first error when several match", () => {
+    const issues = [
+      issue("error", path, "first error"),
+      issue("error", path, "second error"),
+    ];
+    expect(firstErrorAt(issues, path)).toBe("first error");
+  });
+
+  it("returns the first *error*, not the first issue, when a warning comes first", () => {
+    const issues = [
+      issue("warning", path, "warning first"),
+      issue("error", path, "error second"),
+      issue("error", path, "error third"),
+    ];
+    expect(firstErrorAt(issues, path)).toBe("error second");
+  });
+
+  it("does not match ad_sets[1] against ad_sets[10]", () => {
+    const issues = [issue("error", "brief.budget_split.ad_sets[10].weekly_budget", "ten")];
+    expect(firstErrorAt(issues, "brief.budget_split.ad_sets[1].weekly_budget")).toBeNull();
+  });
+});
+
+describe("against the real reviewIssues output", () => {
+  it("finds the flagged ad set's budget error and nothing on its neighbours", () => {
+    const f = clone();
+    f.brief.budget_split.ad_sets[0].weekly_budget = "abc";
+    const issues = reviewIssues(f);
+
+    const first = firstErrorAt(issues, "brief.budget_split.ad_sets[0].weekly_budget");
+    expect(first).not.toBeNull();
+    expect(first).toContain("abc");
+
+    // The editor hard-codes this path for every row, so a clean neighbour must come back null -
+    // this is what keeps a broken row's error off the rows around it.
+    expect(firstErrorAt(issues, "brief.budget_split.ad_sets[1].weekly_budget")).toBeNull();
+    expect(firstErrorAt(issues, "brief.budget_split.ad_sets[2].weekly_budget")).toBeNull();
+
+    // The bid is untouched, so its inline slot stays empty too.
+    expect(firstErrorAt(issues, "brief.bidding.bid_amount")).toBeNull();
+  });
+
+  it("finds the flagged bid error and leaves the budgets alone", () => {
+    const f = clone();
+    f.brief.bidding.value = "COST_CAP";
+    f.brief.bidding.bid_amount = "abc";
+    const issues = reviewIssues(f);
+
+    expect(firstErrorAt(issues, "brief.bidding.bid_amount")).toContain("abc");
+    expect(firstErrorAt(issues, "brief.budget_split.ad_sets[0].weekly_budget")).toBeNull();
+    expect(firstErrorAt(issues, "brief.budget_split.ad_sets[1].weekly_budget")).toBeNull();
+  });
+
+  it("leaves every field clean for the engine's own draft", () => {
+    const issues = reviewIssues(clone());
+    expect(issues).toEqual([]);
+    expect(firstErrorAt(issues, "brief.bidding.bid_amount")).toBeNull();
+    for (let i = 0; i < 3; i += 1) {
+      expect(firstErrorAt(issues, `brief.budget_split.ad_sets[${i}].weekly_budget`)).toBeNull();
+    }
+  });
+});
