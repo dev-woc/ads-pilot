@@ -35,7 +35,9 @@ export function isEngineAvailable(
   if (env.ENGINE_PYTHON) return true;
   if (env.VERCEL) return false;
   try {
-    return exists(engineSrcDir(env, cwd));
+    // A runtime probe, not a file the bundle needs: without the ignore comment Turbopack treats
+    // the dynamic path as filesystem access and traces the whole project into the server output.
+    return exists(/*turbopackIgnore: true*/ engineSrcDir(env, cwd));
   } catch {
     return false;
   }
