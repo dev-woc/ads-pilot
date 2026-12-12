@@ -26,6 +26,7 @@ import {
   setCopyText,
   setObjectiveReasoning,
 } from "@/lib/formulate-ui/edit";
+import { firstErrorAt } from "@/lib/formulate-ui/issue-lookup";
 import { ExportPanel } from "./export-panel";
 
 const LIMIT_WORDING = "recommended";
@@ -57,6 +58,9 @@ export function ReviewEditor({
   const { brief, creative } = draft;
   const { limits } = creative;
   const edited = isEdited(original, draft);
+  // `issues` is the same list the Checks section renders below; these two are the only paths it
+  // records for an editable money field, so they are the only ones shown inline.
+  const bidError = firstErrorAt(issues, "brief.bidding.bid_amount");
   const limitFor: Record<CopyField, number> = {
     headline: limits.headline,
     primary_text: limits.primary_text,
@@ -173,27 +177,42 @@ export function ReviewEditor({
                 </tr>
               </thead>
               <tbody>
-                {brief.budget_split.ad_sets.map((adSet, index) => (
-                  <tr key={adSet.name}>
-                    <td>{adSet.name}</td>
-                    <td className="num">
-                      <label className="visually-hidden" htmlFor={`budget-${index}`}>
-                        Weekly budget for {adSet.name}
-                      </label>
-                      <input
-                        id={`budget-${index}`}
-                        className="input-compact num"
-                        type="text"
-                        inputMode="decimal"
-                        value={adSet.weekly_budget}
-                        onChange={(e) =>
-                          onChange(setAdSetWeeklyBudget(draft, index, e.target.value))
-                        }
-                      />
-                    </td>
-                    <td className="num mono">{adSet.daily_budget || "—"}</td>
-                  </tr>
-                ))}
+                {brief.budget_split.ad_sets.map((adSet, index) => {
+                  // The same path `reviewIssues` records for this row, so the error lands next to
+                  // the input that caused it instead of only in the Checks list below.
+                  const budgetError = firstErrorAt(
+                    issues,
+                    `brief.budget_split.ad_sets[${index}].weekly_budget`,
+                  );
+                  return (
+                    <tr key={adSet.name}>
+                      <td>{adSet.name}</td>
+                      <td className="num">
+                        <label className="visually-hidden" htmlFor={`budget-${index}`}>
+                          Weekly budget for {adSet.name}
+                        </label>
+                        <input
+                          id={`budget-${index}`}
+                          className="input-compact num"
+                          type="text"
+                          inputMode="decimal"
+                          value={adSet.weekly_budget}
+                          aria-invalid={budgetError ? "true" : undefined}
+                          aria-describedby={budgetError ? `budget-${index}-error` : undefined}
+                          onChange={(e) =>
+                            onChange(setAdSetWeeklyBudget(draft, index, e.target.value))
+                          }
+                        />
+                        {budgetError ? (
+                          <p id={`budget-${index}-error`} className="field-error">
+                            {budgetError}
+                          </p>
+                        ) : null}
+                      </td>
+                      <td className="num mono">{adSet.daily_budget || "—"}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -236,8 +255,15 @@ export function ReviewEditor({
               type="text"
               inputMode="decimal"
               value={brief.bidding.bid_amount ?? ""}
+              aria-invalid={bidError ? "true" : undefined}
+              aria-describedby={bidError ? "bid-amount-error" : undefined}
               onChange={(e) => onChange(setBidAmount(draft, e.target.value))}
             />
+            {bidError ? (
+              <p id="bid-amount-error" className="field-error">
+                {bidError}
+              </p>
+            ) : null}
             <p className="field-hint muted">Leave blank for no bid cap.</p>
           </div>
           <div className="field">
