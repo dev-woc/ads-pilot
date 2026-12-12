@@ -69,6 +69,11 @@ export type FormulationFormProps = {
   /** Server-only auth failure ("Not authorized"), kept apart from the typed field errors. */
   adminSecretError: string;
   pending: boolean;
+  /**
+   * Disables only the submit button (e.g. the Python engine is not installed here). Inputs, the
+   * LLM checkbox and Reset stay usable so the form can still be viewed and edited.
+   */
+  submitDisabled: boolean;
   onChange: <K extends keyof FormulationFormValues>(
     key: K,
     value: FormulationFormValues[K],
@@ -83,6 +88,7 @@ export function FormulationForm({
   adminSecret,
   adminSecretError,
   pending,
+  submitDisabled,
   onChange,
   onAdminSecretChange,
   onReset,
@@ -305,11 +311,12 @@ export function FormulationForm({
             disabled={disabled}
             onChange={(e) => onChange("useLlm", e.target.checked)}
           />
-          <span>Use LLM if configured</span>
+          <span>Use LLM if configured (may spend paid Anthropic credit)</span>
         </label>
         <p className="field-hint muted">
-          When off — or when no provider key is set — the brief and creative are generated
-          deterministically from rules and templates.
+          Off by default: the brief and creative are generated deterministically from rules and
+          templates. Tick this to draft with an LLM instead; it only takes effect when a provider
+          key is set.
         </p>
       </div>
 
@@ -335,7 +342,11 @@ export function FormulationForm({
       </div>
 
       <div className="form-actions">
-        <button type="submit" className="button button-primary" disabled={disabled}>
+        <button
+          type="submit"
+          className="button button-primary"
+          disabled={pending || submitDisabled}
+        >
           {pending ? "Drafting…" : "Draft campaign"}
         </button>
         <button

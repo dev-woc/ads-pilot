@@ -10,7 +10,7 @@ import type {
   FormulateResult,
   FormulationFormValues,
 } from "@/lib/formulation/types";
-import { clientFieldErrors } from "@/lib/formulate-ui/form-checks";
+import { ENGINE_UNAVAILABLE, preSubmitCheck } from "@/lib/formulate-ui/form-checks";
 import { isEdited } from "@/lib/formulate-ui/edit";
 import { formulateCampaign } from "./actions";
 import { FormulationForm } from "./formulation-form";
@@ -30,8 +30,11 @@ function defaultValues(): FormulationFormValues {
  * `original` and `draft` are held separately so "revert all edits" is exact and so "back to
  * form" can tell whether the draft has unsaved edits before discarding them. The only network
  * call anywhere in this feature is the `formulateCampaign` server action.
+ *
+ * `engineAvailable` is computed server-side by the page. When false (e.g. a deployment without
+ * the Python engine), the form stays viewable and editable but drafting is disabled.
  */
-export function FormulateWorkspace() {
+export function FormulateWorkspace({ engineAvailable }: { engineAvailable: boolean }) {
   const [step, setStep] = useState<Step>("form");
   const [values, setValues] = useState<FormulationFormValues>(defaultValues);
   const [adminSecret, setAdminSecret] = useState("");
@@ -56,12 +59,17 @@ export function FormulateWorkspace() {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    // Defence in depth: the submit button is disabled without the engine, but Enter in a field
+    // can still submit the form. The status notice above the form already explains why.
+    if (!engineAvailable) return;
 
-    // Fast-feedback pass only; the server re-validates everything and is the authority.
-    const local = clientFieldErrors(values);
-    if (Object.keys(local).length > 0) {
-      setFieldErrors(local);
-      setError("Some fields need attention before drafting.");
+    // Fast-feedback pass only; the server re-validates everything and is the authority. Field
+    // and secret checks both run so every problem shows at once, and a stale error clears.
+    const check = preSubmitCheck(values, adminSecret, engineAvailable);
+    if (!check.ok) {
+      setFieldErrors(check.fieldErrors);
+      setAdminSecretError(check.adminSecretError);
+      setError(check.error);
       return;
     }
 
@@ -135,6 +143,11 @@ export function FormulateWorkspace() {
 
   return (
     <form className="form-step" onSubmit={handleSubmit} noValidate>
+      {engineAvailable ? null : (
+        <div className="notice" role="status">
+          {ENGINE_UNAVAILABLE}
+        </div>
+      )}
       {error ? (
         <div className="notice" role="alert">
           <strong>Could not draft the campaign.</strong> {error}
@@ -146,6 +159,7 @@ export function FormulateWorkspace() {
         adminSecret={adminSecret}
         adminSecretError={adminSecretError}
         pending={pending}
+        submitDisabled={!engineAvailable}
         onChange={handleChange}
         onAdminSecretChange={setAdminSecret}
         onReset={handleReset}
