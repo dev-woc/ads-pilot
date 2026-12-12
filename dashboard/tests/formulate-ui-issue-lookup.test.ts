@@ -81,9 +81,8 @@ describe("firstErrorAt", () => {
   const path = "brief.budget_split.ad_sets[0].weekly_budget";
 
   it("returns the message of the error at that path", () => {
-    expect(firstErrorAt([issue("error", path, '"abc" is not a valid amount')], path)).toBe(
-      '"abc" is not a valid amount',
-    );
+    const message = "Weekly budget for broad-local must be an amount like 87.50 (more than 0).";
+    expect(firstErrorAt([issue("error", path, message)], path)).toBe(message);
   });
 
   it("returns null when nothing matches", () => {
@@ -227,7 +226,9 @@ describe("against the real reviewIssues output", () => {
 
     const first = firstErrorAt(issues, "brief.budget_split.ad_sets[0].weekly_budget");
     expect(first).not.toBeNull();
-    expect(first).toContain("abc");
+    // The message names the ad set rather than echoing the raw input back.
+    expect(first).toContain("broad-local");
+    expect(first).not.toContain('""');
 
     // The editor hard-codes this path for every row, so a clean neighbour must come back null -
     // this is what keeps a broken row's error off the rows around it.
