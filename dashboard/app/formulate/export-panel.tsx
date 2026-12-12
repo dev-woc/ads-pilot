@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { exportFilename, toJson, toMarkdown } from "@/lib/formulation/export";
+import { exportFilename, hasBlockingIssues, toJson, toMarkdown } from "@/lib/formulation/export";
 import type { CampaignFormulation, ReviewIssue } from "@/lib/formulation/types";
 
 type ExportFormat = "markdown" | "json";
@@ -42,7 +42,7 @@ export function ExportPanel({
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const errors = issues.filter((issue) => issue.severity === "error");
-  const blocked = errors.length > 0;
+  const blocked = hasBlockingIssues(issues);
 
   const markdown = toMarkdown(draft);
   const json = toJson(draft);

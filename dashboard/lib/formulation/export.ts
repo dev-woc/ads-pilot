@@ -51,12 +51,20 @@ function isTruthyDecimal(value: string | null): boolean {
   return Number.isFinite(n) ? n !== 0 : true;
 }
 
-/** Parse a 2dp money string to integer cents, or `null` when it is not valid money. */
+/**
+ * Parse a 2dp money string to integer cents, or `null` when it is not valid money or not more
+ * than zero.
+ *
+ * The `> 0` half matches `validate.ts::moneyToCents`, `form-checks.ts::moneyToCents` and
+ * `derive.ts::normalizeMoney`, which all reject zero and negatives. Without it a weekly_budget of
+ * "0" would count as valid money, `reviewIssues` would raise no error, and a $0 ad set would
+ * export unblocked.
+ */
 function moneyToCents(value: string): number | null {
   if (!MONEY_RE.test(value)) return null;
   const [whole, frac = ""] = value.split(".");
   const cents = Number(whole) * 100 + Number((frac + "00").slice(0, 2));
-  return Number.isFinite(cents) ? cents : null;
+  return Number.isFinite(cents) && cents > 0 ? cents : null;
 }
 
 /** Render integer cents as a 2dp money string. */
@@ -444,4 +452,15 @@ export function reviewIssues(f: CampaignFormulation): ReviewIssue[] {
 
   issues.push(...issuesForCopy(f));
   return issues;
+}
+
+/**
+ * Whether a review's issues block export.
+ *
+ * Errors block: the draft is unusable or misrepresents spend. Warnings do not - over-length copy
+ * is only past Meta's *recommended* length, not a hard cap (see `creative/limits.py`), so it is
+ * still safe to export.
+ */
+export function hasBlockingIssues(issues: ReviewIssue[]): boolean {
+  return issues.some((i) => i.severity === "error");
 }

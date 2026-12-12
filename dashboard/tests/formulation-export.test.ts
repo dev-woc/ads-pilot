@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import {
   EXPORT_FOOTER,
   exportFilename,
+  hasBlockingIssues,
   recomputeDerived,
   reviewIssues,
   toJson,
@@ -332,5 +333,88 @@ describe("reviewIssues", () => {
     const f2 = clone();
     f2.creative.ad_sets = f2.creative.ad_sets.slice(0, 2);
     expect(reviewIssues(f2).some((i) => i.path === "creative.ad_sets")).toBe(true);
+  });
+});
+
+describe("zero and non-positive money", () => {
+  const BUDGET_PATH = "brief.budget_split.ad_sets[0].weekly_budget";
+
+  it("flags a weekly_budget of \"0\" as an error and blocks export", () => {
+    const f = clone();
+    f.brief.budget_split.ad_sets[0].weekly_budget = "0";
+    const issues = reviewIssues(f);
+    const err = issues.find((i) => i.path === BUDGET_PATH);
+    expect(err?.severity).toBe("error");
+    expect(err?.message).toContain("more than 0");
+    // This is what keeps the four export buttons disabled.
+    expect(hasBlockingIssues(issues)).toBe(true);
+  });
+
+  it("flags a weekly_budget of \"0.00\" as an error and blocks export", () => {
+    const f = clone();
+    f.brief.budget_split.ad_sets[0].weekly_budget = "0.00";
+    const issues = reviewIssues(f);
+    expect(issues.find((i) => i.path === BUDGET_PATH)?.severity).toBe("error");
+    expect(hasBlockingIssues(issues)).toBe(true);
+  });
+
+  it("still flags \"0.00\" after recomputeDerived", () => {
+    const f = clone();
+    f.brief.budget_split.ad_sets[0].weekly_budget = "0.00";
+    const derived = recomputeDerived(f);
+    // The zero set is passed through untouched rather than coerced, so the error survives.
+    expect(derived.brief.budget_split.ad_sets[0].weekly_budget).toBe("0.00");
+    const issues = reviewIssues(derived);
+    expect(issues.find((i) => i.path === BUDGET_PATH)?.severity).toBe("error");
+    expect(hasBlockingIssues(issues)).toBe(true);
+  });
+
+  it("does not throw on a \"0\" ad set and excludes it from the weekly total", () => {
+    const f = clone();
+    f.brief.budget_split.ad_sets[0].weekly_budget = "0";
+    const derived = recomputeDerived(f);
+    // 250.00 fixture total minus the zeroed 125.00 set.
+    expect(derived.brief.budget_split.weekly_total).toBe("125.00");
+    expect(derived.brief.budget_split.ad_sets[0].weekly_budget).toBe("0");
+  });
+
+  it("flags a bid_amount of \"0\" at brief.bidding.bid_amount", () => {
+    const f = clone();
+    f.brief.bidding.value = "COST_CAP";
+    f.brief.bidding.bid_amount = "0";
+    const issues = reviewIssues(f);
+    const err = issues.find((i) => i.path === "brief.bidding.bid_amount");
+    expect(err?.severity).toBe("error");
+    expect(err?.message).toContain("more than 0");
+    expect(hasBlockingIssues(issues)).toBe(true);
+  });
+
+  it("accepts the smallest positive amount, \"0.01\"", () => {
+    const f = clone();
+    f.brief.budget_split.ad_sets[0].weekly_budget = "0.01";
+    const issues = reviewIssues(f);
+    expect(issues.some((i) => i.path === BUDGET_PATH)).toBe(false);
+    // The derived daily is 0.00 (0.01/7 rounds to 0), but that is display-only and not an error.
+    expect(recomputeDerived(f).brief.budget_split.ad_sets[0].daily_budget).toBe("0.00");
+  });
+
+  it("hasBlockingIssues is false for no issues and for warnings only", () => {
+    expect(hasBlockingIssues([])).toBe(false);
+    expect(
+      hasBlockingIssues([{ severity: "warning", path: "creative.ad_sets[0].headlines[0]", message: "long" }]),
+    ).toBe(false);
+  });
+
+  it("hasBlockingIssues is true as soon as one issue is an error", () => {
+    expect(
+      hasBlockingIssues([
+        { severity: "warning", path: "a", message: "w" },
+        { severity: "error", path: "b", message: "e" },
+      ]),
+    ).toBe(true);
+  });
+
+  it("leaves the untouched fixture exportable", () => {
+    expect(hasBlockingIssues(reviewIssues(FORMULATION))).toBe(false);
   });
 });
