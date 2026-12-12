@@ -1,0 +1,313 @@
+import { describe, expect, it } from "vitest";
+
+import { DAYCARE_HUB_DEFAULTS } from "@/lib/formulation/defaults";
+import type { FieldErrors, FormulationFormValues } from "@/lib/formulation/types";
+import { validateFormValues } from "@/lib/formulation/validate";
+import { VARIANTS_MAX, VARIANTS_MIN, clientFieldErrors } from "@/lib/formulate-ui/form-checks";
+
+/**
+ * `clientFieldErrors` is the form's fast-feedback pass; `validateFormValues` is the server's
+ * authority. They are two implementations of one rule set, so most of what follows pins them
+ * together: for every case, the set of keys the client flags must be exactly the set the server
+ * flags. A divergence means either a value the user cannot submit but is not told about, or a
+ * round-trip that comes back with an error the client had already accepted.
+ *
+ * The vitest config has no jsdom and no testing-library, so only pure logic is tested here.
+ */
+
+/** The defaults with an override applied, so each case states only what it is about. */
+function values(overrides: Partial<FormulationFormValues> = {}): FormulationFormValues {
+  return { ...DAYCARE_HUB_DEFAULTS, ...overrides };
+}
+
+function keys(errors: FieldErrors): string[] {
+  return Object.keys(errors).sort();
+}
+
+describe("clientFieldErrors: the defaults", () => {
+  it("produce no errors at all", () => {
+    expect(clientFieldErrors(values())).toEqual({});
+  });
+
+  it("agree with the server on the defaults", () => {
+    expect(validateFormValues(values())).toMatchObject({ ok: true });
+  });
+
+  it("still produce no errors for a copy, so nothing is stateful", () => {
+    const copy = values();
+    expect(clientFieldErrors(copy)).toEqual({});
+    expect(clientFieldErrors(copy)).toEqual({});
+  });
+});
+
+describe("clientFieldErrors: required text fields", () => {
+  it("flags a blank productOffer", () => {
+    const errors = clientFieldErrors(values({ productOffer: "" }));
+    expect(errors.productOffer).toBe("Enter the product or offer.");
+    expect(keys(errors)).toEqual(["productOffer"]);
+  });
+
+  it("flags a whitespace-only productOffer", () => {
+    expect(clientFieldErrors(values({ productOffer: "   " })).productOffer).toBeDefined();
+  });
+
+  it("flags a blank targetCustomer", () => {
+    const errors = clientFieldErrors(values({ targetCustomer: "" }));
+    expect(keys(errors)).toEqual(["targetCustomer"]);
+  });
+
+  it("flags a blank geoCenterLabel", () => {
+    const errors = clientFieldErrors(values({ geoCenterLabel: "" }));
+    expect(keys(errors)).toEqual(["geoCenterLabel"]);
+  });
+});
+
+describe("clientFieldErrors: weekly budget", () => {
+  it("accepts a whole number", () => {
+    expect(clientFieldErrors(values({ weeklyBudget: "250" })).weeklyBudget).toBeUndefined();
+  });
+
+  it("accepts two decimal places", () => {
+    expect(clientFieldErrors(values({ weeklyBudget: "249.50" })).weeklyBudget).toBeUndefined();
+  });
+
+  it("rejects three decimal places", () => {
+    expect(clientFieldErrors(values({ weeklyBudget: "249.505" })).weeklyBudget).toBeDefined();
+  });
+
+  it("rejects a non-numeric value", () => {
+    expect(clientFieldErrors(values({ weeklyBudget: "abc" })).weeklyBudget).toBeDefined();
+  });
+
+  it("rejects zero as not more than $0", () => {
+    const errors = clientFieldErrors(values({ weeklyBudget: "0" }));
+    expect(errors.weeklyBudget).toBe("The weekly budget must be more than $0.");
+  });
+
+  it("rejects a negative value", () => {
+    expect(clientFieldErrors(values({ weeklyBudget: "-5" })).weeklyBudget).toBeDefined();
+  });
+
+  it("rejects an empty value", () => {
+    expect(clientFieldErrors(values({ weeklyBudget: "" })).weeklyBudget).toBeDefined();
+  });
+});
+
+describe("clientFieldErrors: minWeeklyLeads", () => {
+  it("accepts a blank value, meaning no floor", () => {
+    expect(clientFieldErrors(values({ minWeeklyLeads: "" })).minWeeklyLeads).toBeUndefined();
+  });
+
+  it("accepts 1", () => {
+    expect(clientFieldErrors(values({ minWeeklyLeads: "1" })).minWeeklyLeads).toBeUndefined();
+  });
+
+  it("rejects 0", () => {
+    expect(clientFieldErrors(values({ minWeeklyLeads: "0" })).minWeeklyLeads).toBeDefined();
+  });
+
+  it("rejects a fraction", () => {
+    expect(clientFieldErrors(values({ minWeeklyLeads: "2.5" })).minWeeklyLeads).toBeDefined();
+  });
+
+  it("rejects a non-numeric value", () => {
+    expect(clientFieldErrors(values({ minWeeklyLeads: "five" })).minWeeklyLeads).toBeDefined();
+  });
+});
+
+describe("clientFieldErrors: geo radius", () => {
+  it("accepts exactly 0.63 miles, the inclusive floor", () => {
+    const v = values({ geoRadius: "0.63", geoDistanceUnit: "mile" });
+    expect(clientFieldErrors(v).geoRadius).toBeUndefined();
+  });
+
+  it("rejects 0.62 miles, one hundredth below the floor", () => {
+    // The reason this is compared in integer hundredths: `0.62 * 100` is 61.99999999999999, and
+    // a float comparison would let this through.
+    const errors = clientFieldErrors(values({ geoRadius: "0.62", geoDistanceUnit: "mile" }));
+    expect(errors.geoRadius).toBe("Meta's targeting allows between 0.63 and 50 miles.");
+  });
+
+  it("accepts exactly 50 miles, the inclusive ceiling", () => {
+    expect(
+      clientFieldErrors(values({ geoRadius: "50", geoDistanceUnit: "mile" })).geoRadius,
+    ).toBeUndefined();
+  });
+
+  it("rejects 50.01 miles", () => {
+    expect(
+      clientFieldErrors(values({ geoRadius: "50.01", geoDistanceUnit: "mile" })).geoRadius,
+    ).toBeDefined();
+  });
+
+  it("accepts exactly 1 kilometer, the floor in the other unit", () => {
+    expect(
+      clientFieldErrors(values({ geoRadius: "1", geoDistanceUnit: "kilometer" })).geoRadius,
+    ).toBeUndefined();
+  });
+
+  it("rejects 0.99 kilometers, which is over the mile floor but under the km floor", () => {
+    const errors = clientFieldErrors(
+      values({ geoRadius: "0.99", geoDistanceUnit: "kilometer" }),
+    );
+    expect(errors.geoRadius).toBe("Meta's targeting allows between 1 and 80 kilometers.");
+  });
+
+  it("accepts exactly 80 kilometers, the ceiling", () => {
+    expect(
+      clientFieldErrors(values({ geoRadius: "80", geoDistanceUnit: "kilometer" })).geoRadius,
+    ).toBeUndefined();
+  });
+
+  it("rejects 80.01 kilometers", () => {
+    expect(
+      clientFieldErrors(values({ geoRadius: "80.01", geoDistanceUnit: "kilometer" })).geoRadius,
+    ).toBeDefined();
+  });
+
+  it("rejects a blank radius", () => {
+    expect(clientFieldErrors(values({ geoRadius: "" })).geoRadius).toBeDefined();
+  });
+});
+
+describe("clientFieldErrors: latitude and longitude", () => {
+  it("accepts both coordinates", () => {
+    const errors = clientFieldErrors(values({ geoLat: "39.7817", geoLon: "-89.6501" }));
+    expect(errors.geoLat).toBeUndefined();
+    expect(errors.geoLon).toBeUndefined();
+  });
+
+  it("accepts neither coordinate, leaving the pair blank", () => {
+    const errors = clientFieldErrors(values({ geoLat: "", geoLon: "" }));
+    expect(errors.geoLat).toBeUndefined();
+    expect(errors.geoLon).toBeUndefined();
+  });
+
+  it("rejects a lone latitude and flags BOTH fields", () => {
+    const errors = clientFieldErrors(values({ geoLat: "39.7817", geoLon: "" }));
+    expect(errors.geoLat).toBe("Set both latitude and longitude, or leave both blank.");
+    expect(errors.geoLon).toBe("Set both latitude and longitude, or leave both blank.");
+  });
+
+  it("rejects a lone longitude and flags BOTH fields", () => {
+    const errors = clientFieldErrors(values({ geoLat: "", geoLon: "-89.6501" }));
+    expect(errors.geoLat).toBe("Set both latitude and longitude, or leave both blank.");
+    expect(errors.geoLon).toBe("Set both latitude and longitude, or leave both blank.");
+  });
+
+  it("treats a whitespace-only coordinate as blank", () => {
+    const errors = clientFieldErrors(values({ geoLat: "  ", geoLon: "" }));
+    expect(errors.geoLat).toBeUndefined();
+  });
+
+  it("rejects a latitude above 90", () => {
+    const errors = clientFieldErrors(values({ geoLat: "90.1", geoLon: "0" }));
+    expect(errors.geoLat).toBe("Latitude must be between -90 and 90.");
+    expect(errors.geoLon).toBeUndefined();
+  });
+
+  it("accepts the latitude bounds themselves", () => {
+    expect(clientFieldErrors(values({ geoLat: "-90", geoLon: "0" })).geoLat).toBeUndefined();
+    expect(clientFieldErrors(values({ geoLat: "90", geoLon: "0" })).geoLat).toBeUndefined();
+  });
+
+  it("rejects a longitude below -180", () => {
+    const errors = clientFieldErrors(values({ geoLat: "0", geoLon: "-180.5" }));
+    expect(errors.geoLon).toBe("Longitude must be between -180 and 180.");
+    expect(errors.geoLat).toBeUndefined();
+  });
+
+  it("rejects a non-decimal latitude", () => {
+    const errors = clientFieldErrors(values({ geoLat: "north", geoLon: "0" }));
+    expect(errors.geoLat).toBe("Enter a decimal latitude like 39.7817.");
+  });
+});
+
+describe("clientFieldErrors: variants", () => {
+  it("accepts the bounds, 1 through 5", () => {
+    for (let n = VARIANTS_MIN; n <= VARIANTS_MAX; n += 1) {
+      expect(clientFieldErrors(values({ variants: String(n) })).variants).toBeUndefined();
+    }
+  });
+
+  it("rejects 0", () => {
+    expect(clientFieldErrors(values({ variants: "0" })).variants).toBeDefined();
+  });
+
+  it("rejects 6, one above the ceiling", () => {
+    expect(clientFieldErrors(values({ variants: "6" })).variants).toBe(
+      "Use a whole number from 1 to 5.",
+    );
+  });
+
+  it("rejects a blank value", () => {
+    expect(clientFieldErrors(values({ variants: "" })).variants).toBeDefined();
+  });
+
+  it("rejects a fraction", () => {
+    expect(clientFieldErrors(values({ variants: "2.5" })).variants).toBeDefined();
+  });
+
+  it("keeps the variant bounds at 1 and 5, matching creative/limits.py", () => {
+    expect(VARIANTS_MIN).toBe(1);
+    expect(VARIANTS_MAX).toBe(5);
+  });
+});
+
+describe("clientFieldErrors agrees with the server on which fields are wrong", () => {
+  // Each case is a value set the client should reject, paired with what the server says about it.
+  // Comparing the key SETS (not the messages) is the useful assertion: the client must not pass
+  // something the server will bounce, nor bounce something the server would accept.
+  const cases: Array<[string, FormulationFormValues]> = [
+    ["blank product offer", values({ productOffer: "" })],
+    ["blank target customer", values({ targetCustomer: "" })],
+    ["blank geo center", values({ geoCenterLabel: "" })],
+    ["zero budget", values({ weeklyBudget: "0" })],
+    ["malformed budget", values({ weeklyBudget: "2.5.0" })],
+    ["zero min leads", values({ minWeeklyLeads: "0" })],
+    ["radius below the mile floor", values({ geoRadius: "0.62" })],
+    ["radius above the km ceiling", values({ geoRadius: "80.01", geoDistanceUnit: "kilometer" })],
+    ["lone latitude", values({ geoLat: "39.7817", geoLon: "" })],
+    ["latitude out of range", values({ geoLat: "91", geoLon: "0" })],
+    ["longitude out of range", values({ geoLat: "0", geoLon: "181" })],
+    ["variants at zero", values({ variants: "0" })],
+    ["variants above the cap", values({ variants: "9" })],
+    ["everything at once", values({
+      productOffer: "",
+      targetCustomer: "",
+      weeklyBudget: "x",
+      minWeeklyLeads: "-1",
+      geoCenterLabel: "",
+      geoRadius: "0",
+      variants: "0",
+    })],
+  ];
+
+  it.each(cases)("agrees on: %s", (_label, v) => {
+    const client = keys(clientFieldErrors(v));
+    const server = validateFormValues(v);
+    expect(server.ok).toBe(false);
+    const serverKeys = server.ok ? [] : keys(server.fieldErrors);
+    expect(client).toEqual(serverKeys);
+  });
+
+  it("accepts every value the server accepts, over the happy paths", () => {
+    const accepted: FormulationFormValues[] = [
+      values(),
+      values({ weeklyBudget: "249.50" }),
+      values({ minWeeklyLeads: "" }),
+      values({ geoRadius: "0.63", geoDistanceUnit: "mile" }),
+      values({ geoRadius: "1", geoDistanceUnit: "kilometer" }),
+      values({ geoRadius: "50", geoDistanceUnit: "mile" }),
+      values({ geoRadius: "80", geoDistanceUnit: "kilometer" }),
+      values({ geoLat: "", geoLon: "" }),
+      values({ variants: "1" }),
+      values({ variants: "5" }),
+      values({ useLlm: false }),
+    ];
+    for (const v of accepted) {
+      expect(clientFieldErrors(v)).toEqual({});
+      expect(validateFormValues(v).ok).toBe(true);
+    }
+  });
+});
