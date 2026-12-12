@@ -198,6 +198,45 @@ th {
 .field-error {
   color: #b3261e;
   font-weight: 600;
+  /* Long engine messages ("\"…\" is not a valid amount …") must wrap inside narrow cells. */
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* Inside the budget table the error sits in a right-aligned numeric cell: cap its width so it
+   wraps there instead of widening the table past a 375px viewport. */
+td .field-error {
+  max-width: 12rem;
+  margin-left: auto;
+  text-align: left;
+}
+
+/* A Checks entry that jumps to its field: reads as an inline link, wraps like text. */
+.issue-link {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  display: inline;
+}
+
+.issue-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.issue-link:focus-visible {
+  outline: 3px solid #1a56db;
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 [aria-invalid="true"] {
@@ -280,7 +319,8 @@ th {
   min-height: 28px;
 }
 
-.button:disabled {
+.button:disabled,
+.button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }

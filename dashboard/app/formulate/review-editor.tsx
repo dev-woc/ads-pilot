@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, type ChangeEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import type {
   AdSet,
@@ -26,7 +26,7 @@ import {
   setCopyText,
   setObjectiveReasoning,
 } from "@/lib/formulate-ui/edit";
-import { firstErrorAt } from "@/lib/formulate-ui/issue-lookup";
+import { fieldIdForPath, firstErrorAt } from "@/lib/formulate-ui/issue-lookup";
 import { ExportPanel } from "./export-panel";
 
 const LIMIT_WORDING = "recommended";
@@ -233,6 +233,7 @@ export function ReviewEditor({
           creative={creative.ad_sets[index]}
           limitFor={limitFor}
           maxVariants={limits.max_variants_per_field}
+          issues={issues}
           onChange={onChange}
           draft={draft}
         />
@@ -290,7 +291,7 @@ export function ReviewEditor({
                   <span className={`badge badge-${issue.severity === "error" ? "fail" : "blocked"}`}>
                     {issue.severity}
                   </span>{" "}
-                  {issue.message}
+                  <IssueMessage issue={issue} />
                 </li>
               ))}
             </ul>
@@ -364,6 +365,127 @@ function CommaListField({
   );
 }
 
+/**
+ * The `aria-invalid` / `aria-describedby` pair for an input with an inline error, following the
+ * budget and bid pattern: the error paragraph's id is always `<input id>-error`.
+ */
+function errorAria(id: string, error: string | null) {
+  return {
+    "aria-invalid": error ? ("true" as const) : undefined,
+    "aria-describedby": error ? `${id}-error` : undefined,
+  };
+}
+
+/** The inline error paragraph under an input, or nothing. */
+function FieldError({ id, error }: { id: string; error: string | null }) {
+  return error ? (
+    <p id={`${id}-error`} className="field-error">
+      {error}
+    </p>
+  ) : null;
+}
+
+/**
+ * One Checks entry's message. When the issue maps to a single input, the message is a button
+ * that moves focus there (and scrolls it into view); otherwise it is plain text, as before.
+ */
+function IssueMessage({ issue }: { issue: ReviewIssue }) {
+  const id = fieldIdForPath(issue.path);
+  if (!id) return <>{issue.message}</>;
+  return (
+    <button
+      type="button"
+      className="issue-link"
+      onClick={() => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.focus();
+        el.scrollIntoView({ block: "center" });
+      }}
+    >
+      {issue.message}
+    </button>
+  );
+}
+
+const AGE_RE = /^\d{1,3}$/;
+
+/**
+ * An age input over a committed `number`, modelled on `CommaListField`.
+ *
+ * The raw text lives in local state so the field can be blank (or half-typed) without the draft
+ * becoming `0`: only a 1-3 digit whole number is committed. Out-of-range values (5, 70) *do*
+ * commit, so `reviewIssues` flags them inline and in Checks. Anything else shows a local error and
+ * leaves the draft at its last good value; blur re-syncs the text from that value. While the field
+ * is not focused, an external change to the value (e.g. "Revert all edits") re-syncs it too.
+ */
+function AgeField({
+  id,
+  label,
+  value,
+  requiredMessage,
+  issueError,
+  forceInvalid,
+  extraDescribedBy,
+  onCommit,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  requiredMessage: string;
+  issueError: string | null;
+  /** Mark invalid even without an error of its own (the max side of an inverted range). */
+  forceInvalid?: boolean;
+  /** Another field's error that also describes this one. */
+  extraDescribedBy?: string;
+  onCommit: (next: number) => void;
+}) {
+  const [text, setText] = useState(() => String(value));
+  const focused = useRef(false);
+
+  useEffect(() => {
+    if (!focused.current) setText(String(value));
+  }, [value]);
+
+  const localError = AGE_RE.test(text)
+    ? null
+    : text.trim() === ""
+      ? requiredMessage
+      : "Enter a whole number.";
+  const error = localError ?? issueError;
+  const describedBy = [error ? `${id}-error` : null, extraDescribedBy ?? null]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="input-compact"
+        type="text"
+        inputMode="numeric"
+        value={text}
+        aria-invalid={error || forceInvalid ? "true" : undefined}
+        aria-describedby={describedBy || undefined}
+        onFocus={() => {
+          focused.current = true;
+        }}
+        onChange={(e) => {
+          const next = e.target.value;
+          setText(next);
+          if (AGE_RE.test(next)) onCommit(parseInt(next, 10));
+        }}
+        onBlur={() => {
+          focused.current = false;
+          setText(String(value));
+        }}
+      />
+      <FieldError id={id} error={error} />
+    </div>
+  );
+}
+
 function charClass(length: number, limit: number): string {
   return length > limit ? "char-counter char-counter-over" : "char-counter char-counter-ok";
 }
@@ -400,6 +522,7 @@ function AdSetEditor({
   creative,
   limitFor,
   maxVariants,
+  issues,
   draft,
   onChange,
 }: {
@@ -408,10 +531,19 @@ function AdSetEditor({
   creative: AdSetCreative;
   limitFor: Record<CopyField, number>;
   maxVariants: number;
+  issues: ReviewIssue[];
   draft: CampaignFormulation;
   onChange: (next: CampaignFormulation) => void;
 }) {
   const idPrefix = `adset-${index}`;
+  const creativePath = `creative.ad_sets[${index}]`;
+  const audiencePath = `brief.budget_split.ad_sets[${index}].audience`;
+  const ageMinError = firstErrorAt(issues, `${audiencePath}.age_min`);
+  const ageMaxError = firstErrorAt(issues, `${audiencePath}.age_max`);
+  // `reviewIssues` records an inverted range only at age_min, but the max input is half of the
+  // problem, so it is marked invalid too and described by the min input's error.
+  const rangeInverted =
+    ageMinError !== null && adSet.audience.age_min > adSet.audience.age_max;
 
   return (
     <section aria-labelledby={`${idPrefix}-h`}>
@@ -449,35 +581,25 @@ function AdSetEditor({
             onCommit={(next) => onChange(setAdSetAudience(draft, index, { placements: next }))}
           />
 
-          <div className="field">
-            <label htmlFor={`${idPrefix}-age-min`}>Minimum age</label>
-            <input
-              id={`${idPrefix}-age-min`}
-              className="input-compact"
-              type="number"
-              min={13}
-              max={65}
-              value={adSet.audience.age_min}
-              onChange={(e) =>
-                onChange(setAdSetAudience(draft, index, { age_min: Number(e.target.value) }))
-              }
-            />
-          </div>
+          <AgeField
+            id={`${idPrefix}-age-min`}
+            label="Minimum age"
+            value={adSet.audience.age_min}
+            requiredMessage="Minimum age is required."
+            issueError={ageMinError}
+            onCommit={(next) => onChange(setAdSetAudience(draft, index, { age_min: next }))}
+          />
 
-          <div className="field">
-            <label htmlFor={`${idPrefix}-age-max`}>Maximum age</label>
-            <input
-              id={`${idPrefix}-age-max`}
-              className="input-compact"
-              type="number"
-              min={13}
-              max={65}
-              value={adSet.audience.age_max}
-              onChange={(e) =>
-                onChange(setAdSetAudience(draft, index, { age_max: Number(e.target.value) }))
-              }
-            />
-          </div>
+          <AgeField
+            id={`${idPrefix}-age-max`}
+            label="Maximum age"
+            value={adSet.audience.age_max}
+            requiredMessage="Maximum age is required."
+            issueError={ageMaxError}
+            forceInvalid={rangeInverted}
+            extraDescribedBy={rangeInverted ? `${idPrefix}-age-min-error` : undefined}
+            onCommit={(next) => onChange(setAdSetAudience(draft, index, { age_max: next }))}
+          />
         </div>
 
         <div className="field">
@@ -496,6 +618,10 @@ function AdSetEditor({
           const variants = creative[name];
           const limit = limitFor[field];
           const atMax = variants.length >= maxVariants;
+          const addId = `${idPrefix}-${name}-add`;
+          // A count error ("add at least 1", "at most N") belongs to the list, so it sits by the
+          // Add button rather than under any one variant.
+          const listError = firstErrorAt(issues, `${creativePath}.${name}`);
           return (
             <Fragment key={name}>
               <h3>
@@ -506,19 +632,25 @@ function AdSetEditor({
                 </span>
               </h3>
               <div className="variant-list">
-                {variants.map((variant, variantIdx) => (
+                {variants.map((variant, variantIdx) => {
+                  const variantId = `${idPrefix}-${name}-${variantIdx}`;
+                  // Errors only: an over-length warning must not mark the textarea invalid.
+                  const variantError = firstErrorAt(issues, `${creativePath}.${name}[${variantIdx}]`);
+                  return (
                   <div className="variant-row" key={`${name}-${variantIdx}`}>
-                    <label className="visually-hidden" htmlFor={`${idPrefix}-${name}-${variantIdx}`}>
+                    <label className="visually-hidden" htmlFor={variantId}>
                       {label} variant {variantIdx + 1}
                     </label>
                     <textarea
-                      id={`${idPrefix}-${name}-${variantIdx}`}
+                      id={variantId}
                       rows={field === "primary_text" ? 4 : 2}
                       value={variant.text}
+                      {...errorAria(variantId, variantError)}
                       onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
                         onChange(setCopyText(draft, index, name as CopyListName, variantIdx, e.target.value))
                       }
                     />
+                    <FieldError id={variantId} error={variantError} />
                     <div className="variant-meta">
                       <CharCounter
                         text={variant.text}
@@ -537,19 +669,31 @@ function AdSetEditor({
                       </button>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
               <div className="variant-add">
+                {/* aria-disabled rather than disabled, so a Checks link can still focus this
+                    button when the list is over the limit. */}
                 <button
+                  id={addId}
                   type="button"
                   className="button button-quiet"
-                  disabled={atMax}
-                  onClick={() => onChange(addCopyVariant(draft, index, name as CopyListName))}
+                  aria-disabled={atMax ? "true" : undefined}
+                  aria-describedby={listError ? `${addId}-error` : undefined}
+                  onClick={() => {
+                    if (!atMax) onChange(addCopyVariant(draft, index, name as CopyListName));
+                  }}
                 >
                   Add {field.replace("_", " ")} variant
                 </button>
                 {atMax ? (
                   <span className="muted">At the {maxVariants}-variant limit for this field.</span>
+                ) : null}
+                {listError ? (
+                  <p id={`${addId}-error`} className="field-error">
+                    {listError}
+                  </p>
                 ) : null}
               </div>
             </Fragment>
@@ -558,7 +702,14 @@ function AdSetEditor({
       </div>
 
       <h3>Concepts</h3>
-      {creative.concepts.map((concept, conceptIdx) => (
+      {creative.concepts.map((concept, conceptIdx) => {
+        const cid = `${idPrefix}-c${conceptIdx}`;
+        const conceptPath = `${creativePath}.concepts[${conceptIdx}]`;
+        const titleError = firstErrorAt(issues, `${conceptPath}.title`);
+        const visualError = firstErrorAt(issues, `${conceptPath}.visual_direction`);
+        const compositionError = firstErrorAt(issues, `${conceptPath}.composition`);
+        const rationaleError = firstErrorAt(issues, `${conceptPath}.rationale`);
+        return (
         <div className="panel concept-card" key={`${idPrefix}-concept-${conceptIdx}`}>
           <p>
             <span className="badge">{concept.format}</span>
@@ -567,44 +718,50 @@ function AdSetEditor({
             ) : null}
           </p>
           <div className="field">
-            <label htmlFor={`${idPrefix}-c${conceptIdx}-title`}>Title</label>
+            <label htmlFor={`${cid}-title`}>Title</label>
             <input
-              id={`${idPrefix}-c${conceptIdx}-title`}
+              id={`${cid}-title`}
               type="text"
               value={concept.title}
+              {...errorAria(`${cid}-title`, titleError)}
               onChange={(e) =>
                 onChange(setConceptField(draft, index, conceptIdx, "title", e.target.value))
               }
             />
+            <FieldError id={`${cid}-title`} error={titleError} />
           </div>
           <div className="field">
-            <label htmlFor={`${idPrefix}-c${conceptIdx}-visual`}>Visual direction</label>
+            <label htmlFor={`${cid}-visual`}>Visual direction</label>
             <textarea
-              id={`${idPrefix}-c${conceptIdx}-visual`}
+              id={`${cid}-visual`}
               rows={3}
               value={concept.visual_direction}
+              {...errorAria(`${cid}-visual`, visualError)}
               onChange={(e) =>
                 onChange(
                   setConceptField(draft, index, conceptIdx, "visual_direction", e.target.value),
                 )
               }
             />
+            <FieldError id={`${cid}-visual`} error={visualError} />
           </div>
           <div className="field">
-            <label htmlFor={`${idPrefix}-c${conceptIdx}-composition`}>Composition</label>
+            <label htmlFor={`${cid}-composition`}>Composition</label>
             <textarea
-              id={`${idPrefix}-c${conceptIdx}-composition`}
+              id={`${cid}-composition`}
               rows={3}
               value={concept.composition}
+              {...errorAria(`${cid}-composition`, compositionError)}
               onChange={(e) =>
                 onChange(setConceptField(draft, index, conceptIdx, "composition", e.target.value))
               }
             />
+            <FieldError id={`${cid}-composition`} error={compositionError} />
           </div>
           <div className="field">
-            <label htmlFor={`${idPrefix}-c${conceptIdx}-ost`}>On-screen text (optional)</label>
+            <label htmlFor={`${cid}-ost`}>On-screen text (optional)</label>
             <input
-              id={`${idPrefix}-c${conceptIdx}-ost`}
+              id={`${cid}-ost`}
               type="text"
               value={concept.on_screen_text ?? ""}
               onChange={(e) =>
@@ -614,18 +771,21 @@ function AdSetEditor({
             <p className="field-hint muted">Leave blank for none.</p>
           </div>
           <div className="field">
-            <label htmlFor={`${idPrefix}-c${conceptIdx}-rationale`}>Rationale</label>
+            <label htmlFor={`${cid}-rationale`}>Rationale</label>
             <textarea
-              id={`${idPrefix}-c${conceptIdx}-rationale`}
+              id={`${cid}-rationale`}
               rows={3}
               value={concept.rationale}
+              {...errorAria(`${cid}-rationale`, rationaleError)}
               onChange={(e) =>
                 onChange(setConceptField(draft, index, conceptIdx, "rationale", e.target.value))
               }
             />
+            <FieldError id={`${cid}-rationale`} error={rationaleError} />
           </div>
         </div>
-      ))}
+        );
+      })}
     </section>
   );
 }
