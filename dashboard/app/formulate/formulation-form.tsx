@@ -3,34 +3,22 @@
 import type { ChangeEvent, ReactNode } from "react";
 
 import { DAYCARE_HUB_DEFAULTS, GOAL_OPTIONS } from "@/lib/formulation/defaults";
-import type { DistanceUnit, FormulationFormValues, GoalValue } from "@/lib/formulation/types";
+import type {
+  DistanceUnit,
+  FieldErrors,
+  FormulationFormValues,
+} from "@/lib/formulation/types";
+import { VARIANTS_MAX, VARIANTS_MIN } from "@/lib/formulate-ui/form-checks";
 
-/** Field keys `fieldErrors` from the action may be keyed by. */
-export type FormulationFieldKey =
-  | "product_offer"
-  | "target_customer"
-  | "weekly_budget"
-  | "goal"
-  | "min_weekly_leads"
-  | "geo.center_label"
-  | "geo.lat"
-  | "geo.lon"
-  | "geo.radius"
-  | "geo.distance_unit"
-  | "variants"
-  | "use_llm"
-  | "adminSecret"
-  | "form";
-
-export type FieldErrors = Partial<Record<FormulationFieldKey, string>>;
-
-/** Variants per copy field. The per-ad ceiling comes from `creative.limits`; 1 is the floor. */
-export const VARIANTS_MIN = 1;
-export const VARIANTS_MAX = 5;
+// The error type and variant bounds now live in the frozen contract (`lib/formulation/types.ts`)
+// and the shared client checks (`lib/formulate-ui/form-checks.ts`). They are re-exported from here
+// so existing importers - `formulate-workspace.tsx` and any test - keep working unchanged.
+export type { FieldErrors } from "@/lib/formulation/types";
+export { VARIANTS_MAX, VARIANTS_MIN } from "@/lib/formulate-ui/form-checks";
 
 /**
  * One labelled control, with its error wired through `aria-describedby` + `aria-invalid`.
- * `error` is either the action's message for this field or `undefined`.
+ * `error` is either the message for this field or `undefined`.
  */
 function Field({
   id,
@@ -78,14 +66,12 @@ export type FormulationFormProps = {
   values: FormulationFormValues;
   fieldErrors: FieldErrors;
   adminSecret: string;
+  /** Server-only auth failure ("Not authorized"), kept apart from the typed field errors. */
+  adminSecretError: string;
   pending: boolean;
   onChange: <K extends keyof FormulationFormValues>(
     key: K,
     value: FormulationFormValues[K],
-  ) => void;
-  onGeoChange: <K extends keyof FormulationFormValues["geo"]>(
-    key: K,
-    value: FormulationFormValues["geo"][K],
   ) => void;
   onAdminSecretChange: (value: string) => void;
   onReset: () => void;
@@ -95,9 +81,9 @@ export function FormulationForm({
   values,
   fieldErrors,
   adminSecret,
+  adminSecretError,
   pending,
   onChange,
-  onGeoChange,
   onAdminSecretChange,
   onReset,
 }: FormulationFormProps) {
@@ -107,50 +93,50 @@ export function FormulationForm({
     <div className="panel">
       <div className="form-grid">
         <Field
-          id="product_offer"
+          id="productOffer"
           label="Product / offer"
           hint="What the ads are for."
-          error={fieldErrors.product_offer}
+          error={fieldErrors.productOffer}
         >
           {(aria) => (
             <textarea
               {...aria}
-              name="product_offer"
+              name="productOffer"
               rows={3}
-              value={values.product_offer}
+              value={values.productOffer}
               disabled={disabled}
               onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
-                onChange("product_offer", e.target.value)
+                onChange("productOffer", e.target.value)
               }
             />
           )}
         </Field>
 
         <Field
-          id="target_customer"
+          id="targetCustomer"
           label="Target customer"
           hint="Who the ads are for."
-          error={fieldErrors.target_customer}
+          error={fieldErrors.targetCustomer}
         >
           {(aria) => (
             <textarea
               {...aria}
-              name="target_customer"
+              name="targetCustomer"
               rows={3}
-              value={values.target_customer}
+              value={values.targetCustomer}
               disabled={disabled}
               onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
-                onChange("target_customer", e.target.value)
+                onChange("targetCustomer", e.target.value)
               }
             />
           )}
         </Field>
 
         <Field
-          id="weekly_budget"
+          id="weeklyBudget"
           label="Weekly budget"
           hint="USD, per week. This is the cap the ad set budgets are split inside."
-          error={fieldErrors.weekly_budget}
+          error={fieldErrors.weeklyBudget}
         >
           {(aria) => (
             <div className="input-prefix">
@@ -159,12 +145,12 @@ export function FormulationForm({
               </span>
               <input
                 {...aria}
-                name="weekly_budget"
+                name="weeklyBudget"
                 type="text"
                 inputMode="decimal"
-                value={values.weekly_budget}
+                value={values.weeklyBudget}
                 disabled={disabled}
-                onChange={(e) => onChange("weekly_budget", e.target.value)}
+                onChange={(e) => onChange("weeklyBudget", e.target.value)}
               />
             </div>
           )}
@@ -177,7 +163,7 @@ export function FormulationForm({
               name="goal"
               value={values.goal}
               disabled={disabled}
-              onChange={(e) => onChange("goal", e.target.value as GoalValue)}
+              onChange={(e) => onChange("goal", e.target.value as FormulationFormValues["goal"])}
             >
               {GOAL_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -189,20 +175,20 @@ export function FormulationForm({
         </Field>
 
         <Field
-          id="min_weekly_leads"
+          id="minWeeklyLeads"
           label="Minimum leads per week (optional)"
           hint="Leave blank for no floor."
-          error={fieldErrors.min_weekly_leads}
+          error={fieldErrors.minWeeklyLeads}
         >
           {(aria) => (
             <input
               {...aria}
-              name="min_weekly_leads"
+              name="minWeeklyLeads"
               type="text"
               inputMode="numeric"
-              value={values.min_weekly_leads}
+              value={values.minWeeklyLeads}
               disabled={disabled}
-              onChange={(e) => onChange("min_weekly_leads", e.target.value)}
+              onChange={(e) => onChange("minWeeklyLeads", e.target.value)}
             />
           )}
         </Field>
@@ -218,12 +204,13 @@ export function FormulationForm({
               {...aria}
               name="variants"
               type="number"
+              inputMode="numeric"
               min={VARIANTS_MIN}
               max={VARIANTS_MAX}
               step={1}
               value={values.variants}
               disabled={disabled}
-              onChange={(e) => onChange("variants", Number(e.target.value))}
+              onChange={(e) => onChange("variants", e.target.value)}
             />
           )}
         </Field>
@@ -232,86 +219,74 @@ export function FormulationForm({
       <fieldset className="field-group">
         <legend>Local targeting</legend>
         <div className="form-grid">
-          <Field id="geo-center" label="Center" error={fieldErrors["geo.center_label"]}>
+          <Field id="geoCenterLabel" label="Center" error={fieldErrors.geoCenterLabel}>
             {(aria) => (
               <input
                 {...aria}
-                name="geo.center_label"
+                name="geoCenterLabel"
                 type="text"
-                value={values.geo.center_label}
+                value={values.geoCenterLabel}
                 disabled={disabled}
-                onChange={(e) => onGeoChange("center_label", e.target.value)}
+                onChange={(e) => onChange("geoCenterLabel", e.target.value)}
               />
             )}
           </Field>
 
-          <Field
-            id="geo-lat"
-            label="Latitude (optional)"
-            error={fieldErrors["geo.lat"]}
-          >
+          <Field id="geoLat" label="Latitude (optional)" error={fieldErrors.geoLat}>
             {(aria) => (
               <input
                 {...aria}
-                name="geo.lat"
+                name="geoLat"
                 type="text"
                 inputMode="decimal"
-                value={values.geo.lat}
+                value={values.geoLat}
                 disabled={disabled}
-                onChange={(e) => onGeoChange("lat", e.target.value)}
+                onChange={(e) => onChange("geoLat", e.target.value)}
               />
             )}
           </Field>
 
-          <Field
-            id="geo-lon"
-            label="Longitude (optional)"
-            error={fieldErrors["geo.lon"]}
-          >
+          <Field id="geoLon" label="Longitude (optional)" error={fieldErrors.geoLon}>
             {(aria) => (
               <input
                 {...aria}
-                name="geo.lon"
+                name="geoLon"
                 type="text"
                 inputMode="decimal"
-                value={values.geo.lon}
+                value={values.geoLon}
                 disabled={disabled}
-                onChange={(e) => onGeoChange("lon", e.target.value)}
+                onChange={(e) => onChange("geoLon", e.target.value)}
               />
             )}
           </Field>
 
           <Field
-            id="geo-radius"
+            id="geoRadius"
             label="Radius"
             hint="0.63–50 miles, or 1–80 kilometers."
-            error={fieldErrors["geo.radius"]}
+            error={fieldErrors.geoRadius}
           >
             {(aria) => (
               <input
                 {...aria}
-                name="geo.radius"
+                name="geoRadius"
                 type="text"
                 inputMode="decimal"
-                value={values.geo.radius}
+                value={values.geoRadius}
                 disabled={disabled}
-                onChange={(e) => onGeoChange("radius", e.target.value)}
+                onChange={(e) => onChange("geoRadius", e.target.value)}
               />
             )}
           </Field>
 
-          <Field
-            id="geo-unit"
-            label="Distance unit"
-            error={fieldErrors["geo.distance_unit"]}
-          >
+          <Field id="geoDistanceUnit" label="Distance unit" error={fieldErrors.geoDistanceUnit}>
             {(aria) => (
               <select
                 {...aria}
-                name="geo.distance_unit"
-                value={values.geo.distance_unit}
+                name="geoDistanceUnit"
+                value={values.geoDistanceUnit}
                 disabled={disabled}
-                onChange={(e) => onGeoChange("distance_unit", e.target.value as DistanceUnit)}
+                onChange={(e) => onChange("geoDistanceUnit", e.target.value as DistanceUnit)}
               >
                 <option value="mile">Miles</option>
                 <option value="kilometer">Kilometers</option>
@@ -324,11 +299,11 @@ export function FormulationForm({
       <div className="field">
         <label className="checkbox">
           <input
-            name="use_llm"
+            name="useLlm"
             type="checkbox"
-            checked={values.use_llm}
+            checked={values.useLlm}
             disabled={disabled}
-            onChange={(e) => onChange("use_llm", e.target.checked)}
+            onChange={(e) => onChange("useLlm", e.target.checked)}
           />
           <span>Use LLM if configured</span>
         </label>
@@ -348,13 +323,13 @@ export function FormulationForm({
           required
           value={adminSecret}
           disabled={disabled}
-          aria-invalid={fieldErrors.adminSecret !== undefined}
-          aria-describedby={fieldErrors.adminSecret ? "adminSecret-error" : undefined}
+          aria-invalid={adminSecretError !== ""}
+          aria-describedby={adminSecretError ? "adminSecret-error" : undefined}
           onChange={(e) => onAdminSecretChange(e.target.value)}
         />
-        {fieldErrors.adminSecret ? (
+        {adminSecretError ? (
           <p className="field-error" id="adminSecret-error" role="alert">
-            {fieldErrors.adminSecret}
+            {adminSecretError}
           </p>
         ) : null}
       </div>
@@ -372,8 +347,8 @@ export function FormulationForm({
           Reset to daycare-hub defaults
         </button>
         <span className="muted" aria-hidden="true">
-          Defaults: {DAYCARE_HUB_DEFAULTS.weekly_budget}/week ·{" "}
-          {DAYCARE_HUB_DEFAULTS.geo.center_label}
+          Defaults: ${DAYCARE_HUB_DEFAULTS.weeklyBudget}/week ·{" "}
+          {DAYCARE_HUB_DEFAULTS.geoCenterLabel}
         </span>
       </div>
     </div>

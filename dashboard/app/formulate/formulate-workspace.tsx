@@ -3,27 +3,24 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { DAYCARE_HUB_DEFAULTS } from "@/lib/formulation/defaults";
-import { recomputeDerived } from "@/lib/formulation/engine";
-import type { CampaignFormulation, FormulationFormValues } from "@/lib/formulation/types";
-import { reviewIssues } from "@/lib/formulation/validate";
+import { recomputeDerived, reviewIssues } from "@/lib/formulation/export";
+import type {
+  CampaignFormulation,
+  FieldErrors,
+  FormulateResult,
+  FormulationFormValues,
+} from "@/lib/formulation/types";
+import { clientFieldErrors } from "@/lib/formulate-ui/form-checks";
 import { isEdited } from "@/lib/formulate-ui/edit";
-import { type FormulateResult, formulateCampaign } from "./actions";
-import {
-  type FieldErrors,
-  FormulationForm,
-  VARIANTS_MAX,
-  VARIANTS_MIN,
-} from "./formulation-form";
+import { formulateCampaign } from "./actions";
+import { FormulationForm } from "./formulation-form";
 import { ReviewEditor } from "./review-editor";
 
 type Step = "form" | "review";
 
 /** A fresh copy of the defaults, so edits never reach the shared constant. */
 function defaultValues(): FormulationFormValues {
-  return {
-    ...DAYCARE_HUB_DEFAULTS,
-    geo: { ...DAYCARE_HUB_DEFAULTS.geo },
-  };
+  return { ...DAYCARE_HUB_DEFAULTS };
 }
 
 /**
@@ -38,6 +35,7 @@ export function FormulateWorkspace() {
   const [step, setStep] = useState<Step>("form");
   const [values, setValues] = useState<FormulationFormValues>(defaultValues);
   const [adminSecret, setAdminSecret] = useState("");
+  const [adminSecretError, setAdminSecretError] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -55,59 +53,12 @@ export function FormulateWorkspace() {
     [],
   );
 
-  const handleGeoChange = useCallback(
-    <K extends keyof FormulationFormValues["geo"]>(
-      key: K,
-      value: FormulationFormValues["geo"][K],
-    ) => {
-      setValues((current) => ({ ...current, geo: { ...current.geo, [key]: value } }));
-    },
-    [],
-  );
-
-  /** Client-side shape checks. The server re-validates everything; these are for fast feedback. */
-  function clientFieldErrors(): FieldErrors {
-    const errors: FieldErrors = {};
-    if (values.product_offer.trim() === "") errors.product_offer = "Describe the product or offer.";
-    if (values.target_customer.trim() === "") {
-      errors.target_customer = "Describe the target customer.";
-    }
-    const budget = Number(values.weekly_budget);
-    if (values.weekly_budget.trim() === "" || !Number.isFinite(budget) || budget <= 0) {
-      errors.weekly_budget = "Enter a weekly budget greater than zero.";
-    }
-    if (values.geo.center_label.trim() === "") {
-      errors["geo.center_label"] = "Enter the center of the target area.";
-    }
-    const radius = Number(values.geo.radius);
-    const [low, high] =
-      values.geo.distance_unit === "mile" ? [0.63, 50] : [1, 80];
-    if (values.geo.radius.trim() === "" || !Number.isFinite(radius) || radius < low || radius > high) {
-      errors["geo.radius"] = `Radius must be between ${low} and ${high} ${
-        values.geo.distance_unit === "mile" ? "miles" : "kilometers"
-      }.`;
-    }
-    if (values.min_weekly_leads.trim() !== "") {
-      const leads = Number(values.min_weekly_leads);
-      if (!Number.isInteger(leads) || leads < 1) {
-        errors.min_weekly_leads = "Enter a whole number of leads, or leave blank.";
-      }
-    }
-    if (
-      !Number.isInteger(values.variants) ||
-      values.variants < VARIANTS_MIN ||
-      values.variants > VARIANTS_MAX
-    ) {
-      errors.variants = `Choose between ${VARIANTS_MIN} and ${VARIANTS_MAX} variants per field.`;
-    }
-    return errors;
-  }
-
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
 
-    const local = clientFieldErrors();
+    // Fast-feedback pass only; the server re-validates everything and is the authority.
+    const local = clientFieldErrors(values);
     if (Object.keys(local).length > 0) {
       setFieldErrors(local);
       setError("Some fields need attention before drafting.");
@@ -116,6 +67,7 @@ export function FormulateWorkspace() {
 
     setPending(true);
     setError("");
+    setAdminSecretError("");
     setFieldErrors({});
     try {
       const result: FormulateResult = await formulateCampaign(values, adminSecret);
@@ -124,9 +76,13 @@ export function FormulateWorkspace() {
         setOriginal(formulation);
         setDraft(formulation);
         setStep("review");
+      } else if (result.error === "Not authorized") {
+        // Which secret is wrong is not a field the form validates, so the server's message
+        // belongs against the secret input, not in the form-level banner.
+        setAdminSecretError(result.error);
       } else {
         setError(result.error);
-        setFieldErrors((result.fieldErrors ?? {}) as FieldErrors);
+        setFieldErrors(result.fieldErrors ?? {});
       }
     } catch (cause) {
       setError(
@@ -142,6 +98,7 @@ export function FormulateWorkspace() {
   function handleReset() {
     setValues(defaultValues());
     setFieldErrors({});
+    setAdminSecretError("");
     setError("");
   }
 
@@ -187,9 +144,9 @@ export function FormulateWorkspace() {
         values={values}
         fieldErrors={fieldErrors}
         adminSecret={adminSecret}
+        adminSecretError={adminSecretError}
         pending={pending}
         onChange={handleChange}
-        onGeoChange={handleGeoChange}
         onAdminSecretChange={setAdminSecret}
         onReset={handleReset}
       />

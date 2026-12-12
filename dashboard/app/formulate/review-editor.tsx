@@ -7,8 +7,8 @@ import type {
   AdSetCreative,
   CampaignFormulation,
   CopyField,
+  ReviewIssue,
 } from "@/lib/formulation/types";
-import type { ReviewIssue } from "@/lib/formulation/validate";
 import {
   COPY_LISTS,
   type CopyListName,

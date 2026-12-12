@@ -11,6 +11,7 @@ import {
   setCopyText,
   setPath,
 } from "@/lib/formulate-ui/edit";
+import { reviewIssues } from "@/lib/formulation/export";
 import type { CampaignFormulation, CopyVariant } from "@/lib/formulation/types";
 
 /**
@@ -295,13 +296,26 @@ describe("setAdSetWeeklyBudget", () => {
     expect(next.brief.budget_split.daily_total).toBe("25.71");
   });
 
-  it("leaves derived figures blank rather than inventing a number for unusable input", () => {
+  it("leaves an unusable ad set's own daily figure untouched rather than inventing one", () => {
     const fixture = makeFixture();
     const next = setAdSetWeeklyBudget(fixture, 0, "abc");
 
-    expect(next.brief.budget_split.ad_sets[0].daily_budget).toBe("");
-    expect(next.brief.budget_split.weekly_total).toBe("");
-    expect(next.brief.budget_split.daily_total).toBe("");
+    // `recomputeDerived` deliberately passes an invalid budget through instead of coercing it to
+    // 0.00 - silently zeroing a typo would understate the campaign's spend. So the ad set keeps
+    // the daily figure it already had, and `reviewIssues` is what reports the bad value.
+    expect(next.brief.budget_split.ad_sets[0].weekly_budget).toBe("abc");
+    expect(next.brief.budget_split.ad_sets[0].daily_budget).toBe("21.43");
+    expect(reviewIssues(next).map((issue) => issue.severity)).toContain("error");
+  });
+
+  it("totals only the ad sets whose budget is usable money", () => {
+    const fixture = makeFixture();
+    const next = setAdSetWeeklyBudget(fixture, 0, "abc");
+
+    // Ad set 1 still holds "100.00", so the totals reflect that alone - the bad ad set is
+    // excluded from the sum, not counted as zero.
+    expect(next.brief.budget_split.weekly_total).toBe("100.00");
+    expect(next.brief.budget_split.daily_total).toBe("14.29");
   });
 
   it("quantizes derived cents half-up, matching the engine", () => {

@@ -11,7 +11,7 @@
  * display-only daily/total figures, leaving `reviewIssues` to flag values that are not usable.
  */
 
-import { recomputeDerived } from "@/lib/formulation/engine";
+import { recomputeDerived } from "@/lib/formulation/export";
 import type {
   AdSet,
   AdSetCreative,

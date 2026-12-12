@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { exportFilename, toJson, toMarkdown } from "@/lib/formulation/export";
-import type { CampaignFormulation } from "@/lib/formulation/types";
-import type { ReviewIssue } from "@/lib/formulation/validate";
+import type { CampaignFormulation, ReviewIssue } from "@/lib/formulation/types";
 
 type ExportFormat = "markdown" | "json";
 
@@ -86,7 +85,7 @@ export function ExportPanel({
 
   function download(format: ExportFormat) {
     const text = textFor(format);
-    const filename = exportFilename(draft, EXTENSION[format]);
+    const filename = exportFilename(EXTENSION[format]);
     const blob = new Blob([text], { type: MIME[format] });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
