@@ -1,9 +1,22 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, it } from "vitest";
 
 import { DAYCARE_HUB_DEFAULTS } from "@/lib/formulation/defaults";
 import type { FieldErrors, FormulationFormValues } from "@/lib/formulation/types";
 import { validateFormValues } from "@/lib/formulation/validate";
-import { VARIANTS_MAX, VARIANTS_MIN, clientFieldErrors } from "@/lib/formulate-ui/form-checks";
+import {
+  ADMIN_SECRET_REQUIRED,
+  ENGINE_UNAVAILABLE,
+  FIELDS_NEED_ATTENTION,
+  VARIANTS_MAX,
+  VARIANTS_MIN,
+  adminSecretClientError,
+  clientFieldErrors,
+  preSubmitCheck,
+} from "@/lib/formulate-ui/form-checks";
 
 /**
  * `clientFieldErrors` is the form's fast-feedback pass; `validateFormValues` is the server's
@@ -303,11 +316,167 @@ describe("clientFieldErrors agrees with the server on which fields are wrong", (
       values({ geoLat: "", geoLon: "" }),
       values({ variants: "1" }),
       values({ variants: "5" }),
-      values({ useLlm: false }),
+      values({ useLlm: true }),
     ];
     for (const v of accepted) {
       expect(clientFieldErrors(v)).toEqual({});
       expect(validateFormValues(v).ok).toBe(true);
     }
+  });
+});
+
+describe("adminSecretClientError", () => {
+  it("pins the exact message", () => {
+    expect(ADMIN_SECRET_REQUIRED).toBe("Enter the admin secret.");
+  });
+
+  it.each(["", "   ", "\t"])("rejects a blank secret (%j)", (secret) => {
+    expect(adminSecretClientError(secret)).toBe("Enter the admin secret.");
+  });
+
+  it("accepts any non-blank secret", () => {
+    expect(adminSecretClientError("x")).toBe("");
+  });
+});
+
+/**
+ * `preSubmitCheck` is the gate in front of `formulateCampaign`: the workspace only makes the
+ * network call when it returns `ok: true`.
+ */
+describe("preSubmitCheck", () => {
+  it("passes the defaults with a secret when the engine is available", () => {
+    expect(preSubmitCheck(values(), "s3cret", true)).toEqual({ ok: true });
+  });
+
+  it("blocks an empty secret, with the secret error and no field errors", () => {
+    expect(preSubmitCheck(values(), "", true)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      adminSecretError: ADMIN_SECRET_REQUIRED,
+      error: "",
+    });
+  });
+
+  it("blocks a whitespace-only secret", () => {
+    const result = preSubmitCheck(values(), "  \t ", true);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.adminSecretError).toBe(ADMIN_SECRET_REQUIRED);
+  });
+
+  it("reports field and secret errors together", () => {
+    const result = preSubmitCheck(values({ productOffer: "" }), "", true);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(keys(result.fieldErrors)).toEqual(["productOffer"]);
+    expect(result.adminSecretError).toBe(ADMIN_SECRET_REQUIRED);
+    expect(result.error).toBe(FIELDS_NEED_ATTENTION);
+  });
+
+  it("clears the secret error once the secret is filled, even if fields still fail", () => {
+    const result = preSubmitCheck(values({ productOffer: "" }), "x", true);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.adminSecretError).toBe("");
+  });
+
+  it("blocks everything when the engine is unavailable", () => {
+    const result = preSubmitCheck(values(), "s3cret", false);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toBe(ENGINE_UNAVAILABLE);
+  });
+
+  it("pins the engine-unavailable copy", () => {
+    expect(ENGINE_UNAVAILABLE).toBe(
+      "Drafting runs only where the Python engine is installed, e.g. a local checkout. See the dashboard README.",
+    );
+  });
+
+  it("returns only the engine banner when the engine is unavailable, even with bad input", () => {
+    // Without the engine nothing can be drafted, so field/secret noise would only distract.
+    expect(preSubmitCheck(values({ productOffer: "" }), "", false)).toEqual({
+      ok: false,
+      fieldErrors: {},
+      adminSecretError: "",
+      error: ENGINE_UNAVAILABLE,
+    });
+  });
+});
+
+/**
+ * WAY-164 (C): an empty admin secret must never reach the `formulateCampaign` server action.
+ *
+ * There is no jsdom or testing-library in this project (and no new dependencies are allowed), so
+ * the workspace cannot be rendered here. Instead this pins the structure of its submit handler:
+ * the gate is `preSubmitCheck`, it runs before the one `formulateCampaign` call, and a failed
+ * check returns before that call. Together with the `preSubmitCheck` tests above (which show an
+ * empty secret fails the gate), that proves no network call is made for an empty secret.
+ */
+describe("FormulateWorkspace submit gate (source structure)", () => {
+  const dir = path.dirname(fileURLToPath(import.meta.url));
+  const workspace = readFileSync(
+    path.join(dir, "../app/formulate/formulate-workspace.tsx"),
+    "utf8",
+  );
+  const form = readFileSync(path.join(dir, "../app/formulate/formulation-form.tsx"), "utf8");
+
+  function handleSubmitBody(): string {
+    const start = workspace.indexOf("async function handleSubmit(");
+    const end = workspace.indexOf("function handleReset(");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    return workspace.slice(start, end);
+  }
+
+  it("calls formulateCampaign exactly once in the whole workspace, inside handleSubmit", () => {
+    expect(workspace.match(/formulateCampaign\(/g)).toHaveLength(1);
+    expect(handleSubmitBody()).toContain("formulateCampaign(");
+  });
+
+  it("returns before formulateCampaign when the engine is unavailable or preSubmitCheck fails", () => {
+    const body = handleSubmitBody();
+    const call = body.indexOf("formulateCampaign(");
+    const engineGuard = body.search(/if \(!engineAvailable\) return;/);
+    const gate = body.indexOf("preSubmitCheck(values, adminSecret, engineAvailable)");
+    const failBranch = body.search(/if \(!check\.ok\) \{[^}]*\breturn;\s*\}/);
+    expect(engineGuard).toBeGreaterThan(-1);
+    expect(gate).toBeGreaterThan(-1);
+    expect(failBranch).toBeGreaterThan(gate);
+    expect(engineGuard).toBeLessThan(call);
+    expect(failBranch).toBeLessThan(call);
+  });
+
+  it("the gate it uses fails for an empty secret on otherwise-valid defaults", () => {
+    const result = preSubmitCheck(values(), "", true);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.adminSecretError).toBe("Enter the admin secret.");
+    expect(result.error).toBe("");
+  });
+
+  it("disables the Draft campaign button from the engineAvailable prop, on every form render", () => {
+    // Derived from the prop rather than stored state, so returning from the review step via
+    // "Back to form" cannot re-enable it.
+    expect(workspace).toContain("submitDisabled={!engineAvailable}");
+    expect(form).toMatch(/disabled=\{pending \|\| submitDisabled\}/);
+    expect(form).toContain('"Draft campaign"');
+  });
+
+  it("shows the engine notice as a status region and clears every error on reset", () => {
+    expect(workspace).toMatch(/<div className="notice" role="status">\s*\{ENGINE_UNAVAILABLE\}/);
+    const start = workspace.indexOf("function handleReset(");
+    const end = workspace.indexOf("function handleRegenerate(");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const reset = workspace.slice(start, end);
+    expect(reset).toContain("setFieldErrors({})");
+    expect(reset).toContain('setAdminSecretError("")');
+    expect(reset).toContain('setError("")');
+  });
+
+  it("labels the LLM option as possibly spending paid credit", () => {
+    expect(form).toContain("Use LLM if configured (may spend paid Anthropic credit)");
+    expect(form).toContain("checked={values.useLlm}");
   });
 });

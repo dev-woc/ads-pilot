@@ -10,7 +10,7 @@ import type {
   FormulateResult,
   FormulationFormValues,
 } from "@/lib/formulation/types";
-import { clientFieldErrors } from "@/lib/formulate-ui/form-checks";
+import { ENGINE_UNAVAILABLE, preSubmitCheck } from "@/lib/formulate-ui/form-checks";
 import { isEdited } from "@/lib/formulate-ui/edit";
 import {
   FIELD_LABELS,
@@ -50,8 +50,11 @@ function defaultValues(): FormulationFormValues {
  * `original` and `draft` are held separately so "revert all edits" is exact and so "back to
  * form" can tell whether the draft has unsaved edits before discarding them. The only network
  * call anywhere in this feature is the `formulateCampaign` server action.
+ *
+ * `engineAvailable` is computed server-side by the page. When false (e.g. a deployment without
+ * the Python engine), the form stays viewable and editable but drafting is disabled.
  */
-export function FormulateWorkspace() {
+export function FormulateWorkspace({ engineAvailable }: { engineAvailable: boolean }) {
   const [step, setStep] = useState<Step>("form");
   const [values, setValues] = useState<FormulationFormValues>(defaultValues);
   const [adminSecret, setAdminSecret] = useState("");
@@ -84,6 +87,18 @@ export function FormulateWorkspace() {
   function requestFocusForErrors(errors: FieldErrors) {
     const first = firstInvalidField(errors);
     requestFocus(first == null ? { kind: "banner" } : { kind: "field", key: first });
+  }
+
+  /**
+   * Focus after a failed pre-submit check, in DOM order: the first invalid field, else the admin
+   * secret input (it sits after every field), else the banner.
+   */
+  function requestFocusForPreSubmit(errors: FieldErrors, secretError: string) {
+    if (firstInvalidField(errors) == null && secretError !== "") {
+      requestFocus({ kind: "secret" });
+      return;
+    }
+    requestFocusForErrors(errors);
   }
 
   useEffect(() => {
@@ -129,13 +144,20 @@ export function FormulateWorkspace() {
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
+    // Defence in depth: the submit button is disabled without the engine, but Enter in a field
+    // can still submit the form. The status notice above the form already explains why.
+    if (!engineAvailable) return;
 
-    // Fast-feedback pass only; the server re-validates everything and is the authority.
-    const local = clientFieldErrors(values);
-    if (Object.keys(local).length > 0) {
-      setFieldErrors(local);
-      setError("Some fields need attention before drafting.");
-      requestFocusForErrors(local);
+    // Fast-feedback pass only; the server re-validates everything and is the authority. Field
+    // and secret checks both run so every problem shows at once, and a stale error clears.
+    const check = preSubmitCheck(values, adminSecret, engineAvailable);
+    if (!check.ok) {
+      setFieldErrors(check.fieldErrors);
+      setAdminSecretError(check.adminSecretError);
+      setError(check.error);
+      // Same invalid-submit feedback as server errors: move focus to (and reveal) the first
+      // problem, including the admin secret input when it is the only thing wrong.
+      requestFocusForPreSubmit(check.fieldErrors, check.adminSecretError);
       return;
     }
 
@@ -221,6 +243,11 @@ export function FormulateWorkspace() {
       <h2 ref={formHeadingRef} tabIndex={-1} id="form-step-h" className="step-heading">
         Campaign inputs
       </h2>
+      {engineAvailable ? null : (
+        <div className="notice" role="status">
+          {ENGINE_UNAVAILABLE}
+        </div>
+      )}
       {error ? (
         <div className="notice" role="alert" tabIndex={-1} ref={noticeRef}>
           <strong>Could not draft the campaign.</strong> {error}
@@ -250,6 +277,7 @@ export function FormulateWorkspace() {
         adminSecret={adminSecret}
         adminSecretError={adminSecretError}
         pending={pending}
+        submitDisabled={!engineAvailable}
         onChange={handleChange}
         onAdminSecretChange={setAdminSecret}
         onReset={handleReset}

@@ -20,7 +20,8 @@ export const DAYCARE_HUB_DEFAULTS: FormulationFormValues = {
   geoRadius: "10",
   geoDistanceUnit: "mile",
   variants: "3",
-  useLlm: true,
+  // Opt-in: an LLM run may spend paid Anthropic credit, so the user has to tick it themselves.
+  useLlm: false,
 };
 
 // The engine only supports this one goal (`CampaignBriefInput.goal` is

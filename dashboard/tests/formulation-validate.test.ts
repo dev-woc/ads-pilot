@@ -25,7 +25,8 @@ describe("validateFormValues: the daycare-hub defaults", () => {
     if (!result.ok) return;
 
     expect(result.variants).toBe(3);
-    expect(result.useLlm).toBe(true);
+    // LLM drafting is opt-in: it may spend paid Anthropic credit (WAY-164).
+    expect(result.useLlm).toBe(false);
     expect(result.input).toEqual({
       product_offer: "Daycare enrollment for infants and preschoolers (ages 0-5)",
       target_customer: "Parents of children aged 0-5 living or working near the daycare",
