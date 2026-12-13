@@ -218,7 +218,7 @@ export function FormulationForm({
 
       <fieldset className="field-group">
         <legend>Local targeting</legend>
-        <div className="form-grid">
+        <div className="local-targeting-grid">
           <Field id="geoCenterLabel" label="Center" error={fieldErrors.geoCenterLabel}>
             {(aria) => (
               <input
@@ -314,7 +314,7 @@ export function FormulationForm({
         </p>
       </div>
 
-      <div className="field">
+      <div className="field" style={{ maxWidth: "24rem" }}>
         <label htmlFor="formulate-admin-secret">Admin secret</label>
         <input
           id="formulate-admin-secret"
@@ -345,7 +345,7 @@ export function FormulationForm({
           disabled={disabled}
           onClick={onReset}
         >
-          Reset to daycare-hub defaults
+          Reset to defaults
         </button>
         <span className="muted" aria-hidden="true">
           Defaults: ${DAYCARE_HUB_DEFAULTS.weeklyBudget}/week ·{" "}

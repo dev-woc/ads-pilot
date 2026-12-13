@@ -1,3 +1,7 @@
+a { color: #1a56db; text-decoration: underline; text-underline-offset: 2px; }
+a:hover { color: #1340a0; }
+a:focus-visible { outline: 3px solid #1a56db; outline-offset: 2px; border-radius: 2px; }
+
 * {
   box-sizing: border-box;
 }
@@ -135,6 +139,54 @@ th {
 }
 
 /* ---------------------------------------------------------------------------
+   Shared header & nav
+   --------------------------------------------------------------------------- */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.6rem 1rem;
+  background: #fff;
+  border-bottom: 1px solid #d9dce1;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.app-logo {
+  font-weight: 700;
+  font-size: 1.1rem;
+  text-decoration: none;
+  color: #1a1a1a;
+  white-space: nowrap;
+}
+
+.app-header nav {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.app-header nav a {
+  color: #3d434d;
+  text-decoration: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+
+.app-header nav a:hover {
+  background: #f0f2f5;
+  color: #1a1a1a;
+}
+
+.app-header nav a.active {
+  background: #e8edf7;
+  color: #1a56db;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------------
    Campaign formulation (/formulate). Reuses .panel, .notice, .muted, .badge*.
    Responsive down to 375px: the grids collapse to one column and the variant
    rows stack their controls under the textarea.
@@ -145,6 +197,17 @@ th {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 0.75rem 1rem;
   margin-bottom: 0.75rem;
+}
+
+.local-targeting-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.local-targeting-grid > :first-child {
+  grid-column: span 2;
 }
 
 .field {
@@ -293,6 +356,18 @@ th {
 .field select:focus-visible {
   outline: 3px solid #1a56db;
   outline-offset: 1px;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #eceef1 25%, #f6f7f9 50%, #eceef1 75%);
+  background-size: 200% 100%;
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+  border-radius: 4px;
+}
+
+@keyframes skeleton-pulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }
 
 .form-actions,
@@ -489,6 +564,7 @@ table caption {
 
 @media (max-width: 480px) {
   .form-grid,
+  .local-targeting-grid,
   .summary-list {
     grid-template-columns: 1fr;
   }

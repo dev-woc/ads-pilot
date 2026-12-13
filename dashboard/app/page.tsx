@@ -119,8 +119,8 @@ export default async function Home() {
 
       {!configured ? (
         <div className="notice" role="alert">
-          <strong>Neon not configured.</strong> Set the DATABASE_URL environment variable to
-          show live data.
+          <p><strong>No data source connected.</strong></p>
+          <p className="muted">Set the DATABASE_URL environment variable to connect a Neon database.</p>
         </div>
       ) : (
         <>
