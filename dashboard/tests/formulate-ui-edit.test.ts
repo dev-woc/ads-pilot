@@ -296,15 +296,16 @@ describe("setAdSetWeeklyBudget", () => {
     expect(next.brief.budget_split.daily_total).toBe("25.71");
   });
 
-  it("leaves an unusable ad set's own daily figure untouched rather than inventing one", () => {
+  it('clears an unusable ad set\'s daily figure (renders "—") rather than showing a stale one', () => {
     const fixture = makeFixture();
     const next = setAdSetWeeklyBudget(fixture, 0, "abc");
 
     // `recomputeDerived` deliberately passes an invalid budget through instead of coercing it to
-    // 0.00 - silently zeroing a typo would understate the campaign's spend. So the ad set keeps
-    // the daily figure it already had, and `reviewIssues` is what reports the bad value.
+    // 0.00 - silently zeroing a typo would understate the campaign's spend. The stale daily
+    // figure is cleared to "" (so the UI shows "—") rather than left at its old value, and
+    // `reviewIssues` is what reports the bad value.
     expect(next.brief.budget_split.ad_sets[0].weekly_budget).toBe("abc");
-    expect(next.brief.budget_split.ad_sets[0].daily_budget).toBe("21.43");
+    expect(next.brief.budget_split.ad_sets[0].daily_budget).toBe("");
     expect(reviewIssues(next).map((issue) => issue.severity)).toContain("error");
   });
 

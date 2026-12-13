@@ -201,6 +201,23 @@ describe("recomputeDerived", () => {
     // And the invalid set is excluded from the total, which reviewIssues reports.
     expect(out.brief.budget_split.weekly_total).toBe("125.00");
   });
+
+  it("clears a stale daily_budget when weekly_budget becomes invalid, leaving the others alone", () => {
+    for (const weekly of ["", "abc", "0"]) {
+      const f = clone();
+      const otherDailies = f.brief.budget_split.ad_sets.slice(1).map((a) => a.daily_budget);
+      // The fixture's daily is a real figure, so a pass-through would leave it stale.
+      expect(f.brief.budget_split.ad_sets[0].daily_budget).not.toBe("");
+      f.brief.budget_split.ad_sets[0].weekly_budget = weekly;
+      const out = recomputeDerived(f);
+      expect(out.brief.budget_split.ad_sets[0].daily_budget, `weekly ${JSON.stringify(weekly)}`).toBe("");
+      // weekly_budget itself is kept exactly as typed, never coerced.
+      expect(out.brief.budget_split.ad_sets[0].weekly_budget).toBe(weekly);
+      expect(out.brief.budget_split.ad_sets.slice(1).map((a) => a.daily_budget)).toEqual(otherDailies);
+      // Still excluded from the totals.
+      expect(out.brief.budget_split.weekly_total).toBe("125.00");
+    }
+  });
 });
 
 describe("reviewIssues", () => {
@@ -231,6 +248,62 @@ describe("reviewIssues", () => {
     const bid = issues.find((i) => i.path === "brief.bidding.bid_amount");
     expect(bid?.severity).toBe("error");
     expect(bid?.message).toContain("abc");
+  });
+
+  it("says a blank weekly_budget is required, naming the ad set", () => {
+    const f = clone();
+    const name = f.brief.budget_split.ad_sets[0].name;
+    f.brief.budget_split.ad_sets[0].weekly_budget = "";
+    const err = reviewIssues(f).find((i) => i.path === "brief.budget_split.ad_sets[0].weekly_budget");
+    expect(err?.severity).toBe("error");
+    expect(err?.message).toBe(`Weekly budget for ${name} is required.`);
+  });
+
+  it("explains an invalid weekly_budget with the ad set name", () => {
+    const f = clone();
+    const name = f.brief.budget_split.ad_sets[1].name;
+    f.brief.budget_split.ad_sets[1].weekly_budget = "abc";
+    const err = reviewIssues(f).find((i) => i.path === "brief.budget_split.ad_sets[1].weekly_budget");
+    expect(err?.severity).toBe("error");
+    expect(err?.message).toContain(name);
+    expect(err?.message).toContain("more than 0");
+  });
+
+  it('never shows "" in a money message', () => {
+    const f = clone();
+    f.brief.budget_split.ad_sets[0].weekly_budget = "";
+    f.brief.budget_split.ad_sets[1].weekly_budget = "   ";
+    f.brief.budget_split.ad_sets[2].weekly_budget = "12.345";
+    f.brief.bidding.value = "COST_CAP";
+    f.brief.bidding.bid_amount = "abc";
+    const money = reviewIssues(f).filter(
+      (i) => i.path.endsWith(".weekly_budget") || i.path === "brief.bidding.bid_amount",
+    );
+    expect(money).toHaveLength(4);
+    for (const issue of money) expect(issue.message).not.toContain('""');
+  });
+
+  it("flags a NaN age_min at its own path and skips the range checks", () => {
+    const f = clone();
+    const name = f.brief.budget_split.ad_sets[0].name;
+    f.brief.budget_split.ad_sets[0].audience.age_min = Number.NaN;
+    const issues = reviewIssues(f).filter((i) => i.path.startsWith("brief.budget_split.ad_sets[0].audience"));
+    expect(issues).toEqual([
+      {
+        severity: "error",
+        path: "brief.budget_split.ad_sets[0].audience.age_min",
+        message: `Minimum age for ${name} must be a whole number.`,
+      },
+    ]);
+  });
+
+  it("flags a fractional age_max at its own path", () => {
+    const f = clone();
+    const name = f.brief.budget_split.ad_sets[1].name;
+    f.brief.budget_split.ad_sets[1].audience.age_max = 40.5;
+    const err = reviewIssues(f).find((i) => i.path === "brief.budget_split.ad_sets[1].audience.age_max");
+    expect(err?.severity).toBe("error");
+    expect(err?.message).toBe(`Maximum age for ${name} must be a whole number.`);
   });
 
   it("requires a bid amount for COST_CAP and LOWEST_COST_WITH_BID_CAP", () => {

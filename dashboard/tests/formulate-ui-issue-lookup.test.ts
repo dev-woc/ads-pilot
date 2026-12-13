@@ -18,7 +18,7 @@ import { describe, expect, it } from "vitest";
 
 import { reviewIssues } from "../lib/formulation/export";
 import type { CampaignFormulation, ReviewIssue } from "../lib/formulation/types";
-import { firstErrorAt, issuesAt } from "../lib/formulate-ui/issue-lookup";
+import { fieldIdForPath, firstErrorAt, issuesAt, issuesUnder } from "../lib/formulate-ui/issue-lookup";
 
 const FIXTURE_DIR = path.resolve(__dirname, "fixtures", "formulation");
 const jsonFixture = readFileSync(path.join(FIXTURE_DIR, "daycare-hub.formulation.json"), "utf8");
@@ -81,9 +81,8 @@ describe("firstErrorAt", () => {
   const path = "brief.budget_split.ad_sets[0].weekly_budget";
 
   it("returns the message of the error at that path", () => {
-    expect(firstErrorAt([issue("error", path, '"abc" is not a valid amount')], path)).toBe(
-      '"abc" is not a valid amount',
-    );
+    const message = "Weekly budget for broad-local must be an amount like 87.50 (more than 0).";
+    expect(firstErrorAt([issue("error", path, message)], path)).toBe(message);
   });
 
   it("returns null when nothing matches", () => {
@@ -125,6 +124,100 @@ describe("firstErrorAt", () => {
   });
 });
 
+describe("issuesUnder", () => {
+  it("matches the exact path and anything beneath it via . or [", () => {
+    const issues = [
+      issue("error", "creative.ad_sets[1]", "exact"),
+      issue("error", "creative.ad_sets[1].headlines", "dot"),
+      issue("warning", "creative.ad_sets[1].headlines[0]", "nested"),
+    ];
+    expect(issuesUnder(issues, "creative.ad_sets[1]").map((i) => i.message)).toEqual([
+      "exact",
+      "dot",
+      "nested",
+    ]);
+    expect(issuesUnder(issues, "creative.ad_sets[1].headlines").map((i) => i.message)).toEqual([
+      "dot",
+      "nested",
+    ]);
+  });
+
+  it("does not match ad_sets[1] against ad_sets[10]", () => {
+    const issues = [
+      issue("error", "brief.budget_split.ad_sets[10].weekly_budget"),
+      issue("error", "brief.budget_split.ad_sets[10]"),
+    ];
+    expect(issuesUnder(issues, "brief.budget_split.ad_sets[1]")).toEqual([]);
+    expect(issuesUnder(issues, "brief.budget_split.ad_sets[10]")).toHaveLength(2);
+  });
+
+  it("does not match a sibling that merely shares a string prefix", () => {
+    const issues = [issue("error", "brief.bidding.bid_amount_note")];
+    expect(issuesUnder(issues, "brief.bidding.bid_amount")).toEqual([]);
+  });
+
+  it("matches a list index directly after the prefix", () => {
+    const issues = [issue("error", "creative.ad_sets[0].headlines[2]")];
+    expect(issuesUnder(issues, "creative.ad_sets[0].headlines")).toHaveLength(1);
+    expect(issuesUnder(issues, "creative.ad_sets")).toHaveLength(1);
+  });
+
+  it("returns an empty array for an empty list", () => {
+    expect(issuesUnder([], "brief")).toEqual([]);
+  });
+});
+
+describe("fieldIdForPath", () => {
+  it.each([
+    ["brief.budget_split.ad_sets[0].weekly_budget", "budget-0"],
+    ["brief.budget_split.ad_sets[12].weekly_budget", "budget-12"],
+    ["brief.budget_split", "budget-0"],
+    ["brief.bidding.bid_amount", "bid-amount"],
+    ["brief.budget_split.ad_sets[2].audience.age_min", "adset-2-age-min"],
+    ["brief.budget_split.ad_sets[2].audience.age_max", "adset-2-age-max"],
+    ["creative.ad_sets[1].headlines[0]", "adset-1-headlines-0"],
+    ["creative.ad_sets[1].primary_texts[3]", "adset-1-primary_texts-3"],
+    ["creative.ad_sets[0].descriptions[10]", "adset-0-descriptions-10"],
+    ["creative.ad_sets[1].headlines", "adset-1-headlines-add"],
+    ["creative.ad_sets[0].primary_texts", "adset-0-primary_texts-add"],
+    ["creative.ad_sets[2].descriptions", "adset-2-descriptions-add"],
+    ["creative.ad_sets[0].concepts[1].title", "adset-0-c1-title"],
+    ["creative.ad_sets[0].concepts[1].visual_direction", "adset-0-c1-visual"],
+    ["creative.ad_sets[0].concepts[1].composition", "adset-0-c1-composition"],
+    ["creative.ad_sets[0].concepts[1].rationale", "adset-0-c1-rationale"],
+  ])("maps %s to %s", (path, id) => {
+    expect(fieldIdForPath(path)).toBe(id);
+  });
+
+  it.each([
+    "creative.ad_sets",
+    "creative.ad_sets[0]",
+    "creative.ad_sets[0].concepts[1]",
+    "creative.ad_sets[0].concepts[1].on_screen_text",
+    "creative.ad_sets[0].other_list[0]",
+    "brief.budget_split.ad_sets[0].weekly_budget.extra",
+    "xbrief.bidding.bid_amount",
+    "brief.bidding.bid_amount_note",
+    "brief.budget_split.ad_sets[a].weekly_budget",
+    "",
+  ])("returns null for %j", (path) => {
+    expect(fieldIdForPath(path)).toBeNull();
+  });
+
+  it("maps every path the real reviewIssues emits for a broken draft (except the name mismatch)", () => {
+    const f = clone();
+    f.brief.budget_split.ad_sets[0].weekly_budget = "abc";
+    f.brief.budget_split.ad_sets[1].audience.age_min = 60;
+    f.brief.budget_split.ad_sets[1].audience.age_max = 70;
+    f.creative.ad_sets[0].headlines[0].text = "";
+    f.creative.ad_sets[0].descriptions = [];
+    f.creative.ad_sets[0].concepts[0].title = "";
+    const issues = reviewIssues(f);
+    expect(issues.length).toBeGreaterThan(0);
+    for (const i of issues) expect(fieldIdForPath(i.path), i.path).not.toBeNull();
+  });
+});
+
 describe("against the real reviewIssues output", () => {
   it("finds the flagged ad set's budget error and nothing on its neighbours", () => {
     const f = clone();
@@ -133,7 +226,9 @@ describe("against the real reviewIssues output", () => {
 
     const first = firstErrorAt(issues, "brief.budget_split.ad_sets[0].weekly_budget");
     expect(first).not.toBeNull();
-    expect(first).toContain("abc");
+    // The message names the ad set rather than echoing the raw input back.
+    expect(first).toContain("broad-local");
+    expect(first).not.toContain('""');
 
     // The editor hard-codes this path for every row, so a clean neighbour must come back null -
     // this is what keeps a broken row's error off the rows around it.
