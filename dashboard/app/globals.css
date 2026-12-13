@@ -312,6 +312,40 @@ th {
   margin-bottom: 0.5rem;
 }
 
+/* /formulate step headings: programmatic focus targets on a step change, so they keep a
+   visible keyboard focus ring. Compact, and on its own row in the step bar so the bar still
+   reads cleanly at 375px. */
+.step-heading {
+  font-size: 1.1rem;
+  margin: 0 0 0.5rem;
+  border-radius: 4px;
+}
+
+.step-bar .step-heading {
+  margin: 0;
+  flex: 1 0 100%;
+}
+
+.step-heading:focus-visible,
+.notice:focus-visible,
+.notice a:focus-visible {
+  outline: 3px solid #1a56db;
+  outline-offset: 2px;
+}
+
+.notice ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.notice li + li {
+  margin-top: 0.2rem;
+}
+
+.notice a {
+  color: #7f1d1a;
+}
+
 .summary-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

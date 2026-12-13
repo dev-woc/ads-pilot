@@ -305,6 +305,7 @@ export function FormulationForm({
       <div className="field">
         <label className="checkbox">
           <input
+            id="useLlm"
             name="useLlm"
             type="checkbox"
             checked={values.useLlm}
